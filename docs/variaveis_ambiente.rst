@@ -1,0 +1,84 @@
+Variáveis de ambiente
+=====================
+
+O código só lê variáveis de ambiente; nenhum segredo fica no repositório.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Ambiente
+     - Origem das variáveis
+   * - Local
+     - ``.env``, criado a partir do ``.env.example`` e lido pelo Docker
+       Compose
+   * - TEST (QA)
+     - Injetadas no pod a partir do gerenciador de segredos corporativo
+
+Aplicação
+---------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Variável
+     - Descrição
+   * - ``AMBIENTE``
+     - ``local`` ou ``test``. Aparece em cada linha de log.
+   * - ``LOG_NIVEL``
+     - Nível do log (``INFO``, ``DEBUG``, ...).
+   * - ``DJANGO_SECRET_KEY``
+     - Chave secreta do Django. Sem ela, o servidor não sobe.
+   * - ``DJANGO_DEBUG``
+     - ``1`` para desenvolvimento, ``0`` para produção.
+   * - ``DJANGO_ALLOWED_HOSTS``
+     - Hosts aceitos, separados por vírgula.
+
+Bancos de dados
+---------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Variável
+     - Descrição
+   * - ``LEGADO_DB_NOME``, ``LEGADO_DB_USUARIO``, ``LEGADO_DB_SENHA``,
+       ``LEGADO_DB_HOST``, ``LEGADO_DB_PORTA``
+     - Conexão com o ``SGP_DB``.
+   * - ``LEGADO_DB_SCHEMA``
+     - Schema do integrador no ``SGP_DB`` (padrão
+       ``integrador_calendario``).
+   * - ``CALENDARIO_DB_NOME``, ``CALENDARIO_DB_USUARIO``,
+       ``CALENDARIO_DB_SENHA``, ``CALENDARIO_DB_HOST``,
+       ``CALENDARIO_DB_PORTA``
+     - Conexão com o ``SGP_CALENDARIO_DB``.
+
+Sem ``LEGADO_DB_NOME`` ou ``CALENDARIO_DB_NOME``, o banco correspondente cai
+para SQLite em memória.
+
+Mensageria
+----------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Variável
+     - Descrição
+   * - ``CELERY_BROKER_URL``
+     - URL do RabbitMQ: ``amqp://usuario:senha@host:porta/vhost``.
+   * - ``RABBITMQ_DEFAULT_USER``, ``RABBITMQ_DEFAULT_PASS``
+     - Usuário do RabbitMQ de desenvolvimento.
+
+Desenvolvimento
+---------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Variável
+     - Descrição
+   * - ``PORT_WEB``
+     - Porta do ``web`` no host.
+   * - ``PORT_DEBUGPY``
+     - Porta do debugpy no host.
+   * - ``PORT_RABBITMQ_UI``
+     - Porta da interface do RabbitMQ no host.

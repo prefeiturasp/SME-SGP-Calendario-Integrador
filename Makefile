@@ -2,7 +2,7 @@ COMPOSE = docker compose -f docker-compose-dev.yml
 RUN = $(COMPOSE) run --rm --no-deps web
 RUN_COM_BANCO = $(COMPOSE) run --rm web
 
-.PHONY: help run worker build stop test lint coverage schema migrate \
+.PHONY: help run worker build stop test lint coverage schema docs migrate \
 	makemigrations
 
 help:
@@ -15,6 +15,7 @@ help:
 	@echo   make lint            roda black, ruff e mypy
 	@echo   make coverage        roda os testes com cobertura minima de 80
 	@echo   make schema          valida e gera o schema OpenAPI em schema.yml
+	@echo   make docs            gera a documentacao em docs/_build/html
 	@echo   make migrate         aplica as migrations no banco legado
 	@echo   make makemigrations  cria migrations a partir dos models
 
@@ -42,6 +43,9 @@ coverage:
 schema:
 	$(RUN) python manage.py spectacular --validate --fail-on-warn \
 		--file schema.yml
+
+docs:
+	$(RUN) sphinx-build -W -b html docs docs/_build/html
 
 migrate:
 	$(RUN_COM_BANCO) python manage.py migrate
