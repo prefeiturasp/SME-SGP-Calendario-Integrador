@@ -1,0 +1,59 @@
+x-app: &app
+  image: sme-sgp-calendario-integrador-dev
+  platform: linux/amd64
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+  env_file:
+    - .env
+  volumes:
+    - .:/app
+  depends_on:
+    banco:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
+services:
+  web:
+    <<: *app
+    ports:
+      - "${PORT_WEB}:8000"
+      - "${PORT_DEBUGPY}:5678"
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO"]
+
+  banco:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${LEGADO_DB_NOME}
+      POSTGRES_USER: ${LEGADO_DB_USUARIO}
+      POSTGRES_PASSWORD: ${LEGADO_DB_SENHA}
+      LEGADO_DB_SCHEMA: ${LEGADO_DB_SCHEMA}
+      CALENDARIO_DB_NOME: ${CALENDARIO_DB_NOME}
+    volumes:
+      - dados_banco:/var/lib/postgresql/data
+      - ./scripts/banco:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    ports:
+      - "${PORT_RABBITMQ_UI}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+volumes:
+  dados_banco:
