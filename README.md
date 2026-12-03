@@ -47,9 +47,10 @@ cp .env.example .env
 | `DJANGO_SECRET_KEY` | Chave secreta do Django. Sem ela, o servidor não sobe. |
 | `DJANGO_DEBUG` | `1` para desenvolvimento, `0` para produção. |
 | `DJANGO_ALLOWED_HOSTS` | Hosts aceitos, separados por vírgula. |
-| `LEGADO_DB_NOME`, `LEGADO_DB_USUARIO`, `LEGADO_DB_SENHA`, `LEGADO_DB_HOST`, `LEGADO_DB_PORTA` | Conexão com o SGP_DB. |
-| `LEGADO_DB_SCHEMA` | Schema do integrador no SGP_DB (padrão `integrador_calendario`). |
+| `SGP_DB_NOME`, `SGP_DB_USUARIO`, `SGP_DB_SENHA`, `SGP_DB_HOST`, `SGP_DB_PORTA` | Conexão com o SGP_DB. |
+| `SGP_DB_SCHEMA` | Schema do integrador no SGP_DB (padrão `integrador_calendario`). |
 | `CALENDARIO_DB_NOME`, `CALENDARIO_DB_USUARIO`, `CALENDARIO_DB_SENHA`, `CALENDARIO_DB_HOST`, `CALENDARIO_DB_PORTA` | Conexão com o SGP_CALENDARIO_DB. |
+| `CALENDARIO_DB_SCHEMA` | Schema das tabelas do Calendário no SGP_CALENDARIO_DB, onde fica a `outbox` (padrão `calendario`). Deve ser o mesmo usado pelo Microsserviço. |
 | `CELERY_BROKER_URL` | URL do RabbitMQ: `amqp://usuario:senha@host:porta/vhost`. |
 | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | Usuário do RabbitMQ de desenvolvimento. |
 | `PORT_WEB`, `PORT_DEBUGPY`, `PORT_RABBITMQ_UI` | Portas expostas no host em desenvolvimento. |
@@ -58,7 +59,7 @@ No `docker-compose-dev.yml`, um único PostgreSQL atende os dois bancos: o
 host é `banco`, a porta é `5432`, e usuário e senha são os mesmos nos dois.
 O host do RabbitMQ é `rabbitmq`, porta `5672`. O `.env` nunca é commitado.
 
-Sem `LEGADO_DB_NOME` ou `CALENDARIO_DB_NOME`, o banco correspondente cai
+Sem `SGP_DB_NOME` ou `CALENDARIO_DB_NOME`, o banco correspondente cai
 para SQLite em memória.
 
 ### Ambientes

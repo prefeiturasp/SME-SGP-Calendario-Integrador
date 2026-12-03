@@ -74,8 +74,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 #   default: SGP_DB (legado). O integrador escreve só no schema próprio.
 #   calendario: SGP_CALENDARIO_DB. Somente leitura da outbox.
 ALIAS_BANCO_CALENDARIO = "calendario"
-SCHEMA_INTEGRADOR = os.environ.get("LEGADO_DB_SCHEMA", "integrador_calendario")
-SCHEMA_CALENDARIO = "calendario"
+SCHEMA_INTEGRADOR = os.environ.get("SGP_DB_SCHEMA", "integrador_calendario")
+SCHEMA_CALENDARIO = os.environ.get("CALENDARIO_DB_SCHEMA", "calendario")
 
 _SQLITE_EM_MEMORIA = {
     "ENGINE": "django.db.backends.sqlite3",
@@ -88,7 +88,7 @@ def _configurar_banco(prefixo: str, schema: str) -> dict[str, Any]:
 
     Args:
         prefixo: Prefixo das variáveis de ambiente do banco, como
-            ``LEGADO_DB`` ou ``CALENDARIO_DB``.
+            ``SGP_DB`` ou ``CALENDARIO_DB``.
         schema: Schema colocado à frente do ``public`` no
             ``search_path`` da conexão.
 
@@ -121,7 +121,7 @@ if EM_TESTE:
     }
 else:
     DATABASES = {
-        "default": _configurar_banco("LEGADO_DB", SCHEMA_INTEGRADOR),
+        "default": _configurar_banco("SGP_DB", SCHEMA_INTEGRADOR),
         ALIAS_BANCO_CALENDARIO: _configurar_banco(
             "CALENDARIO_DB", SCHEMA_CALENDARIO
         ),

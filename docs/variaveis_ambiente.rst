@@ -41,18 +41,22 @@ Bancos de dados
 
    * - Variável
      - Descrição
-   * - ``LEGADO_DB_NOME``, ``LEGADO_DB_USUARIO``, ``LEGADO_DB_SENHA``,
-       ``LEGADO_DB_HOST``, ``LEGADO_DB_PORTA``
+   * - ``SGP_DB_NOME``, ``SGP_DB_USUARIO``, ``SGP_DB_SENHA``,
+       ``SGP_DB_HOST``, ``SGP_DB_PORTA``
      - Conexão com o ``SGP_DB``.
-   * - ``LEGADO_DB_SCHEMA``
+   * - ``SGP_DB_SCHEMA``
      - Schema do integrador no ``SGP_DB`` (padrão
        ``integrador_calendario``).
    * - ``CALENDARIO_DB_NOME``, ``CALENDARIO_DB_USUARIO``,
        ``CALENDARIO_DB_SENHA``, ``CALENDARIO_DB_HOST``,
        ``CALENDARIO_DB_PORTA``
      - Conexão com o ``SGP_CALENDARIO_DB``.
+   * - ``CALENDARIO_DB_SCHEMA``
+     - Schema das tabelas do Calendário no ``SGP_CALENDARIO_DB``, onde fica
+       a ``outbox`` (padrão ``calendario``). Deve ser o mesmo usado pelo
+       Microsserviço.
 
-Sem ``LEGADO_DB_NOME`` ou ``CALENDARIO_DB_NOME``, o banco correspondente cai
+Sem ``SGP_DB_NOME`` ou ``CALENDARIO_DB_NOME``, o banco correspondente cai
 para SQLite em memória.
 
 Mensageria

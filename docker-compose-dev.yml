@@ -28,11 +28,12 @@ services:
   banco:
     image: postgres:16
     environment:
-      POSTGRES_DB: ${LEGADO_DB_NOME}
-      POSTGRES_USER: ${LEGADO_DB_USUARIO}
-      POSTGRES_PASSWORD: ${LEGADO_DB_SENHA}
-      LEGADO_DB_SCHEMA: ${LEGADO_DB_SCHEMA}
+      POSTGRES_DB: ${SGP_DB_NOME}
+      POSTGRES_USER: ${SGP_DB_USUARIO}
+      POSTGRES_PASSWORD: ${SGP_DB_SENHA}
+      SGP_DB_SCHEMA: ${SGP_DB_SCHEMA}
       CALENDARIO_DB_NOME: ${CALENDARIO_DB_NOME}
+      CALENDARIO_DB_SCHEMA: ${CALENDARIO_DB_SCHEMA}
     volumes:
       - dados_banco:/var/lib/postgresql/data
       - ./scripts/banco:/docker-entrypoint-initdb.d:ro

@@ -1,13 +1,13 @@
 #!/bin/sh
 # Prepara o PostgreSQL de desenvolvimento: schema do integrador no banco
-# legado e banco do Calendário com o schema calendario.
+# legado e banco do Calendário com o schema das tabelas do Calendário.
 set -e
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<EOSQL
-CREATE SCHEMA IF NOT EXISTS "$LEGADO_DB_SCHEMA";
+CREATE SCHEMA IF NOT EXISTS "$SGP_DB_SCHEMA";
 CREATE DATABASE "$CALENDARIO_DB_NOME";
 EOSQL
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$CALENDARIO_DB_NOME" <<EOSQL
-CREATE SCHEMA IF NOT EXISTS calendario;
+CREATE SCHEMA IF NOT EXISTS "$CALENDARIO_DB_SCHEMA";
 EOSQL

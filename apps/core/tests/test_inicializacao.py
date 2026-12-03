@@ -43,9 +43,9 @@ def test_configurar_banco_sem_nome_usa_sqlite(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Sem ``<prefixo>_NOME`` o banco cai para SQLite em memória."""
-    monkeypatch.delenv("LEGADO_DB_NOME", raising=False)
+    monkeypatch.delenv("SGP_DB_NOME", raising=False)
 
-    banco = modulo_settings._configurar_banco("LEGADO_DB", "integrador")
+    banco = modulo_settings._configurar_banco("SGP_DB", "integrador")
 
     assert banco["ENGINE"] == "django.db.backends.sqlite3"
 
