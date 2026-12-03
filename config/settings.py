@@ -1,0 +1,194 @@
+"""Configurações Django do SME-SGP-Calendario-Integrador.
+
+Todo valor que muda entre ambientes vem de variáveis de ambiente.
+As variáveis suportadas estão documentadas no ``.env.example``.
+"""
+
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _ler_booleano(nome: str, padrao: str = "0") -> bool:
+    """Lê uma variável de ambiente booleana.
+
+    Args:
+        nome: Nome da variável de ambiente.
+        padrao: Valor usado quando a variável não está definida.
+
+    Returns:
+        True se o valor for ``1`` ou ``true`` (sem diferenciar
+        maiúsculas), False caso contrário.
+    """
+    return os.environ.get(nome, padrao).strip().lower() in ("1", "true")
+
+
+# Ambiente de execução (local, test). Usado só em log e em ajustes não
+# sensíveis; segredos vêm sempre de variáveis de ambiente.
+AMBIENTE = os.environ.get("AMBIENTE", "local")
+
+# Segurança. Sem DJANGO_SECRET_KEY o servidor não sobe: ver
+# config/wsgi.py.
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
+DEBUG = _ler_booleano("DJANGO_DEBUG")
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
+
+INSTALLED_APPS = [
+    "django.contrib.staticfiles",
+    "rest_framework",
+    "drf_spectacular",
+    "apps.core",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.middleware.common.CommonMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+# Bancos de dados.
+#   default: SGP_DB (legado). O integrador escreve só no schema próprio.
+#   calendario: SGP_CALENDARIO_DB. Somente leitura da outbox.
+ALIAS_BANCO_CALENDARIO = "calendario"
+SCHEMA_INTEGRADOR = os.environ.get("LEGADO_DB_SCHEMA", "integrador_calendario")
+SCHEMA_CALENDARIO = "calendario"
+
+_SQLITE_EM_MEMORIA = {
+    "ENGINE": "django.db.backends.sqlite3",
+    "NAME": ":memory:",
+}
+
+
+def _configurar_banco(prefixo: str, schema: str) -> dict[str, Any]:
+    """Monta a configuração Django de um banco PostgreSQL.
+
+    Args:
+        prefixo: Prefixo das variáveis de ambiente do banco, como
+            ``LEGADO_DB`` ou ``CALENDARIO_DB``.
+        schema: Schema colocado à frente do ``public`` no
+            ``search_path`` da conexão.
+
+    Returns:
+        Dicionário de configuração do Django. Sem a variável
+        ``<prefixo>_NOME``, retorna SQLite em memória.
+    """
+    nome = os.environ.get(f"{prefixo}_NOME", "")
+    if not nome:
+        return dict(_SQLITE_EM_MEMORIA)
+
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": nome,
+        "USER": os.environ.get(f"{prefixo}_USUARIO", ""),
+        "PASSWORD": os.environ.get(f"{prefixo}_SENHA", ""),
+        "HOST": os.environ.get(f"{prefixo}_HOST", ""),
+        "PORT": os.environ.get(f"{prefixo}_PORTA", ""),
+        "OPTIONS": {"options": f"-c search_path={schema},public"},
+    }
+
+
+# Testes (manage.py test ou pytest) usam SQLite em memória.
+EM_TESTE = "test" in sys.argv or "pytest" in sys.modules
+
+if EM_TESTE:
+    DATABASES = {
+        "default": dict(_SQLITE_EM_MEMORIA),
+        ALIAS_BANCO_CALENDARIO: dict(_SQLITE_EM_MEMORIA),
+    }
+else:
+    DATABASES = {
+        "default": _configurar_banco("LEGADO_DB", SCHEMA_INTEGRADOR),
+        ALIAS_BANCO_CALENDARIO: _configurar_banco(
+            "CALENDARIO_DB", SCHEMA_CALENDARIO
+        ),
+    }
+
+DATABASE_ROUTERS = ["config.routers.RoteadorBancos"]
+
+LANGUAGE_CODE = "pt-br"
+TIME_ZONE = "America/Sao_Paulo"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Log no console, com o ambiente em cada linha.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "padrao": {
+            "format": (
+                f"%(asctime)s %(levelname)s [{AMBIENTE}] %(name)s "
+                "%(message)s"
+            ),
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "padrao",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": os.environ.get("LOG_NIVEL", "INFO"),
+    },
+}
+
+# Celery. O worker hospeda o consumidor das mensagens do Calendário;
+# este projeto não publica tasks.
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "")
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TIMEZONE = TIME_ZONE
+
+# API HTTP: só health e documentação, que liberam o acesso na própria
+# view. Qualquer outra rota nasce bloqueada.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "UNAUTHENTICATED_USER": None,
+    "UNAUTHENTICATED_TOKEN": None,
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "SME-SGP-Calendario-Integrador API",
+    "DESCRIPTION": (
+        "Integrador do Calendário Escolar com o SGP legado. Executa como "
+        "consumidor de mensagens e expõe apenas o health check."
+    ),
+    "VERSION": "0.1.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}
