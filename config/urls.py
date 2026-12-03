@@ -4,11 +4,12 @@ O projeto executa como consumidor: expõe apenas o health check e a
 documentação da API, sem endpoints de negócio.
 """
 
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 
 urlpatterns = [
+    path("api/v1/", include("apps.core.api.urls")),
     path(
         "api/v1/schema/",
         SpectacularAPIView.as_view(
