@@ -60,6 +60,29 @@ que chegou antes da hora. O `ack` vem depois do commit; adiadas e falhas
 transitórias vão para a fila de retry, e mensagens inválidas ou sem mais
 tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
 
+## Padrões
+
+- **Camadas:** `domain` não importa Django; `services` não importa DRF;
+  `consumers` só faz `ack`, retry e envio à DLQ; só `persistence` acessa
+  banco e devolve tipos primitivos.
+- **Idempotência:** `controle_sincronizacao` guarda a última sequência por
+  registro, gravada na mesma transação do legado; o `ack` vem depois do
+  commit. Sem Inbox Pattern.
+- **Ordem:** próxima sequência é aplicada, a repetida ou antiga é
+  descartada e a adiantada vai para o retry, sem bloquear outros registros.
+  `SELECT ... FOR UPDATE` serializa réplicas com o mesmo registro.
+- **Erros:** mensagem fora do contrato vai direto para a DLQ; lacuna,
+  outbox ainda sem o registro e falha de banco vão para o retry, até
+  `MAX_TENTATIVAS_SINCRONIZACAO`.
+- **Novas tabelas:** cada tabela da outbox precisa de um mapeador em
+  `apps/integrador/services/mapeadores/`, registrado em `MAPEADORES`.
+- **Logs:** em pt-br, com o `AMBIENTE`, mostrando tabela, id e sequência,
+  nunca o payload.
+- **Código:** pt-br, docstrings no padrão Google, black + ruff + mypy com
+  79 colunas e cobertura mínima de 80%.
+
+Detalhes em `docs/padroes.rst`.
+
 ## Pré-requisitos
 
 - Docker e Docker Compose
