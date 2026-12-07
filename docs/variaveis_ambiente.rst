@@ -103,3 +103,6 @@ Desenvolvimento
      - Porta do debugpy no host.
    * - ``PORT_RABBITMQ_UI``
      - Porta da interface do RabbitMQ no host.
+   * - ``TESTES_COM_POSTGRES``
+     - ``1`` faz os testes usarem o PostgreSQL do ``.env`` em vez do
+       SQLite. O ``make test-postgres`` já define; não vai no ``.env``.
