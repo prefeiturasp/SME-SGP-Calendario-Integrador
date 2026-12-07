@@ -1,6 +1,5 @@
 """Testes do orquestrador da sincronização."""
 
-from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -19,44 +18,10 @@ from apps.integrador.persistence.models import ControleSincronizacao
 from apps.integrador.persistence.repositorio_legado import (
     RepositorioLegadoSimulado,
 )
-from apps.integrador.persistence.repositorio_outbox import RepositorioOutbox
 from apps.integrador.services.orquestrador import OrquestradorSincronizacao
-from apps.integrador.tests.dados import PAYLOAD_TIPO_CALENDARIO
+from apps.integrador.tests.dados import OutboxEmMemoria
 
 pytestmark = pytest.mark.django_db
-
-CODIGO_UUID = UUID("0b7e3c1a-2f4d-4e5b-8c6d-7e8f9a0b1c2d")
-
-
-class OutboxEmMemoria(RepositorioOutbox):
-    """Substitui a outbox do SGP_CALENDARIO_DB nos testes."""
-
-    def __init__(self) -> None:
-        """Começa vazia."""
-        self.registros: dict[UUID, dict[str, Any]] = {}
-
-    def adicionar(self, **alteracoes: Any) -> UUID:
-        """Inclui um registro de ``tipo_calendario`` e devolve o id."""
-        transaction_id = uuid4()
-        self.registros[transaction_id] = {
-            "transaction_id": transaction_id,
-            "tabela": "tipo_calendario",
-            "registro_id": 10,
-            "codigo_uuid": CODIGO_UUID,
-            "acao": "ALTERAR",
-            "sequencia": 1,
-            "versao_payload": 1,
-            "payload": dict(PAYLOAD_TIPO_CALENDARIO),
-            "criado_em": datetime(2026, 12, 4, tzinfo=UTC),
-            **alteracoes,
-        }
-        return transaction_id
-
-    def obter_por_transaction_id(
-        self, transaction_id: UUID
-    ) -> dict[str, Any] | None:
-        """Busca o registro pelo transaction_id."""
-        return self.registros.get(transaction_id)
 
 
 class LegadoIndisponivel(RepositorioLegadoSimulado):

@@ -1,20 +1,17 @@
 """Testes do consumidor, com o transporte em memória do kombu."""
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
 from django.db import OperationalError
-from kombu import Connection, Producer
-from kombu.common import maybe_declare  # type: ignore[import-not-found]
+from kombu import Producer
 
 from apps.integrador.constants import Decisao
-from apps.integrador.consumers import consumidor
 from apps.integrador.consumers.consumidor import (
     ConsumidorEventosCalendario,
     ProcessadorMensagens,
 )
-from apps.integrador.consumers.topologia import Topologia, criar_topologia
+from apps.integrador.consumers.topologia import Topologia
 from apps.integrador.domain.excecoes import (
     LacunaSequenciaError,
     MensagemInvalidaError,
@@ -45,35 +42,6 @@ class OrquestradorFalso(OrquestradorSincronizacao):
         if erro:
             raise erro
         return Decisao.APLICAR
-
-
-@pytest.fixture(autouse=True)
-def fechamentos(monkeypatch: pytest.MonkeyPatch) -> list[None]:
-    """Conta as chamadas a ``close_old_connections`` sem tocar no banco."""
-    chamadas: list[None] = []
-    monkeypatch.setattr(
-        consumidor, "close_old_connections", lambda: chamadas.append(None)
-    )
-    return chamadas
-
-
-@pytest.fixture
-def topologia() -> Topologia:
-    """Topologia padrão."""
-    return criar_topologia()
-
-
-@pytest.fixture
-def canal(topologia: Topologia) -> Iterator[Any]:
-    """Canal em memória com a topologia declarada e limpa no fim."""
-    with Connection("memory://") as conexao:
-        canal: Any = conexao.channel()
-        filas = (topologia.fila, topologia.fila_erros, topologia.fila_retry)
-        for fila in filas:
-            maybe_declare(fila, canal)
-        yield canal
-        for fila in filas:
-            canal.queue_purge(fila.name)
 
 
 @pytest.fixture
