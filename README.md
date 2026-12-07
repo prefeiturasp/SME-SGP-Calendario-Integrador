@@ -53,6 +53,11 @@ cp .env.example .env
 | `CALENDARIO_DB_SCHEMA` | Schema das tabelas do Calendário no SGP_CALENDARIO_DB, onde fica a `outbox` (padrão `calendario`). Deve ser o mesmo usado pelo Microsserviço. |
 | `CELERY_BROKER_URL` | URL do RabbitMQ: `amqp://usuario:senha@host:porta/vhost`. |
 | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | Usuário do RabbitMQ de desenvolvimento. |
+| `RABBITMQ_EXCHANGE`, `RABBITMQ_ROUTING_KEY`, `RABBITMQ_QUEUE` | Exchange, routing key e fila principal; os mesmos do Microsserviço. |
+| `RABBITMQ_DEAD_LETTER_EXCHANGE`, `RABBITMQ_DEAD_LETTER_ROUTING_KEY`, `RABBITMQ_DEAD_LETTER_QUEUE` | Dead-letter da fila principal e fila de falhas (DLQ); os mesmos do Microsserviço. |
+| `RABBITMQ_RETRY_QUEUE` | Fila de espera antes de nova tentativa; só do integrador. |
+| `MAX_TENTATIVAS_SINCRONIZACAO` | Passagens pelo retry antes da DLQ (padrão `10`). |
+| `ESPERA_RETENTATIVA_SEGUNDOS` | Espera na fila de retry (padrão `30`). |
 | `PORT_WEB`, `PORT_DEBUGPY`, `PORT_RABBITMQ_UI` | Portas expostas no host em desenvolvimento. |
 
 No `docker-compose-dev.yml`, um único PostgreSQL atende os dois bancos: o

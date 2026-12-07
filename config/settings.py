@@ -173,6 +173,40 @@ CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TIMEZONE = TIME_ZONE
 
+# Topologia do RabbitMQ. Exchanges, fila principal e DLQ são as mesmas do
+# Microsserviço, que publica o transaction_id; a fila de retry é só do
+# integrador.
+RABBITMQ_EXCHANGE = os.environ.get(
+    "RABBITMQ_EXCHANGE", "sme.sgp.calendario.eventos"
+)
+RABBITMQ_ROUTING_KEY = os.environ.get(
+    "RABBITMQ_ROUTING_KEY", "calendario.outbox.disponivel"
+)
+RABBITMQ_QUEUE = os.environ.get(
+    "RABBITMQ_QUEUE", "sme.sgp.calendario.integrador.outbox"
+)
+RABBITMQ_DEAD_LETTER_EXCHANGE = os.environ.get(
+    "RABBITMQ_DEAD_LETTER_EXCHANGE", "sme.sgp.calendario.erros"
+)
+RABBITMQ_DEAD_LETTER_ROUTING_KEY = os.environ.get(
+    "RABBITMQ_DEAD_LETTER_ROUTING_KEY", "calendario.outbox.erro"
+)
+RABBITMQ_DEAD_LETTER_QUEUE = os.environ.get(
+    "RABBITMQ_DEAD_LETTER_QUEUE", "sme.sgp.calendario.integrador.outbox.dlq"
+)
+RABBITMQ_RETRY_QUEUE = os.environ.get(
+    "RABBITMQ_RETRY_QUEUE", "sme.sgp.calendario.integrador.outbox.retry"
+)
+
+# Retentativas: quantas vezes uma mensagem volta pela fila de retry e
+# quanto tempo ela espera lá antes de voltar à fila principal.
+MAX_TENTATIVAS_SINCRONIZACAO = int(
+    os.environ.get("MAX_TENTATIVAS_SINCRONIZACAO", "10")
+)
+ESPERA_RETENTATIVA_SEGUNDOS = int(
+    os.environ.get("ESPERA_RETENTATIVA_SEGUNDOS", "30")
+)
+
 # API HTTP: só health e documentação, que liberam o acesso na própria
 # view. Qualquer outra rota nasce bloqueada.
 REST_FRAMEWORK = {

@@ -71,6 +71,23 @@ Mensageria
      - URL do RabbitMQ: ``amqp://usuario:senha@host:porta/vhost``.
    * - ``RABBITMQ_DEFAULT_USER``, ``RABBITMQ_DEFAULT_PASS``
      - Usuário do RabbitMQ de desenvolvimento.
+   * - ``RABBITMQ_EXCHANGE``, ``RABBITMQ_ROUTING_KEY``, ``RABBITMQ_QUEUE``
+     - Exchange, routing key e fila principal. Devem ser os mesmos do
+       Microsserviço.
+   * - ``RABBITMQ_DEAD_LETTER_EXCHANGE``,
+       ``RABBITMQ_DEAD_LETTER_ROUTING_KEY``, ``RABBITMQ_DEAD_LETTER_QUEUE``
+     - Dead-letter da fila principal e fila de falhas (DLQ). Devem ser os
+       mesmos do Microsserviço.
+   * - ``RABBITMQ_RETRY_QUEUE``
+     - Fila de espera antes de nova tentativa; só do integrador.
+   * - ``MAX_TENTATIVAS_SINCRONIZACAO``
+     - Quantas vezes uma mensagem passa pelo retry antes de ir para a DLQ
+       (padrão ``10``).
+   * - ``ESPERA_RETENTATIVA_SEGUNDOS``
+     - Tempo de espera na fila de retry (padrão ``30``).
+
+Os padrões dos nomes da topologia são os valores do Microsserviço; só é
+preciso definir essas variáveis se os nomes mudarem.
 
 Desenvolvimento
 ---------------
