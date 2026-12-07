@@ -26,6 +26,40 @@ A mesma imagem roda dois processos:
 
 O roteador `config/routers.py` impede migrations no banco `calendario`.
 
+## Estrutura
+
+```
+apps/
+  core/          Health check e utilidades compartilhadas
+  integrador/    Sincronização do Calendário com o SGP_DB
+    domain/      Mensagem, registro da outbox e política (sem Django)
+    services/    Orquestrador, retentativas e mapeadores para o legado
+    consumers/   Topologia do RabbitMQ e consumidor (ack, retry, DLQ)
+    persistence/ Controle de sequência, outbox e legado (único acesso a banco)
+config/          Settings, Celery, roteador de bancos e rotas
+docs/            Documentação Sphinx
+requirements/    base.txt (produção) e local.txt (desenvolvimento)
+scripts/         Pre-commit, testes no Docker e bancos de dev
+testes/          Testes E2E
+```
+
+Componentes do C3 do worker de sincronização (Portal de Arquitetura):
+
+| Componente | Módulo |
+|------------|--------|
+| EventConsumer | `apps/integrador/consumers/consumidor.py` |
+| SynchOrchestrator | `apps/integrador/services/orquestrador.py` |
+| LegacyMapper | `apps/integrador/services/mapeadores/` |
+| RetryManager | `apps/integrador/services/retentativas.py` |
+| LegacyRepository | `apps/integrador/persistence/repositorio_legado.py` (gravação simulada nesta versão) |
+
+Fluxo de uma mensagem: o consumidor recebe o `transaction_id`, o orquestrador
+lê o registro na `outbox` e, numa transação do SGP_DB, trava o controle do
+registro, aplica a próxima sequência, descarta a repetida ou antiga e adia a
+que chegou antes da hora. O `ack` vem depois do commit; adiadas e falhas
+transitórias vão para a fila de retry, e mensagens inválidas ou sem mais
+tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
+
 ## Pré-requisitos
 
 - Docker e Docker Compose
