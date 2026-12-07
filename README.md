@@ -115,6 +115,7 @@ docker compose up -d --build
 | `make build` | Reconstrói a imagem de desenvolvimento |
 | `make stop` | Para e remove os containers |
 | `make test` | Roda os testes |
+| `make test-postgres` | Roda os testes que precisam de PostgreSQL (concorrência) |
 | `make lint` | Roda black, ruff e mypy |
 | `make coverage` | Roda os testes com cobertura mínima de 80% |
 | `make schema` | Valida e gera o schema OpenAPI em `schema.yml` |
@@ -123,7 +124,10 @@ docker compose up -d --build
 | `make makemigrations` | Cria migrations a partir dos models |
 
 Todos rodam dentro do container de desenvolvimento. Os testes usam SQLite em
-memória e não dependem do banco nem do RabbitMQ.
+memória e não dependem do banco nem do RabbitMQ. A exceção é o teste de
+concorrência, marcado com `@pytest.mark.postgres`: ele precisa do
+`SELECT ... FOR UPDATE` do PostgreSQL, fica de fora no `make test` e roda com
+`make test-postgres`, que cria um banco de teste no PostgreSQL do compose.
 
 ## Ambiente local
 

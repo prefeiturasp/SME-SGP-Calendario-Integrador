@@ -39,6 +39,9 @@ django_settings_module = "config.settings"
 DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["apps"]
 python_files = ["test_*.py"]
+markers = [
+    "postgres: precisa de PostgreSQL; roda com make test-postgres",
+]
 
 [tool.coverage.run]
 source = ["apps"]

@@ -91,3 +91,12 @@ Testes e qualidade
 
 Os testes usam SQLite em memória e não dependem do banco nem do RabbitMQ.
 A cobertura mínima é de 80%.
+
+O teste de concorrência, marcado com ``@pytest.mark.postgres``, precisa do
+``SELECT ... FOR UPDATE`` do PostgreSQL. Ele fica de fora no ``make test`` e
+roda com o comando abaixo, que cria um banco de teste no PostgreSQL do
+compose:
+
+.. code-block:: bash
+
+   make test-postgres

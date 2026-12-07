@@ -2,8 +2,8 @@ COMPOSE = docker compose -f docker-compose-dev.yml
 RUN = $(COMPOSE) run --rm --no-deps web
 RUN_COM_BANCO = $(COMPOSE) run --rm web
 
-.PHONY: help run worker build stop test lint coverage schema docs migrate \
-	makemigrations
+.PHONY: help run worker build stop test test-postgres lint coverage schema \
+	docs migrate makemigrations
 
 help:
 	@echo Alvos disponiveis:
@@ -12,6 +12,7 @@ help:
 	@echo   make build           reconstroi a imagem de desenvolvimento
 	@echo   make stop            para e remove os containers
 	@echo   make test            roda os testes
+	@echo   make test-postgres   roda os testes que precisam de PostgreSQL
 	@echo   make lint            roda black, ruff e mypy
 	@echo   make coverage        roda os testes com cobertura minima de 80
 	@echo   make schema          valida e gera o schema OpenAPI em schema.yml
@@ -33,6 +34,9 @@ stop:
 
 test:
 	$(RUN) pytest
+
+test-postgres:
+	$(COMPOSE) run --rm -e TESTES_COM_POSTGRES=1 web pytest -m postgres
 
 lint:
 	$(RUN) sh -c "black --check . && ruff check . && mypy"
