@@ -41,6 +41,6 @@ def test_retry_devolve_a_fila_principal() -> None:
         "sme.sgp.calendario.integrador.outbox.retry"
     )
     assert topologia.fila_retry.queue_arguments == {
-        "x-dead-letter-exchange": "sme.sgp.calendario.eventos",
+        "x-dead-letter-exchange": "sme.sgp.calendario.integracao",
         "x-dead-letter-routing-key": "calendario.outbox.disponivel",
     }
