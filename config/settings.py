@@ -184,7 +184,7 @@ CELERY_TIMEZONE = TIME_ZONE
 # Microsserviço, que publica o transaction_id; a fila de retry é só do
 # integrador.
 RABBITMQ_EXCHANGE = os.environ.get(
-    "RABBITMQ_EXCHANGE", "sme.sgp.calendario.eventos"
+    "RABBITMQ_EXCHANGE", "sme.sgp.calendario.integracao"
 )
 RABBITMQ_ROUTING_KEY = os.environ.get(
     "RABBITMQ_ROUTING_KEY", "calendario.outbox.disponivel"

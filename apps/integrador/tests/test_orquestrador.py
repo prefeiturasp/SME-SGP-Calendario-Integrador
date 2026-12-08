@@ -12,7 +12,6 @@ from apps.integrador.domain.excecoes import (
     LacunaSequenciaError,
     MensagemInvalidaError,
     OutboxNaoEncontradaError,
-    TabelaSemMapeadorError,
 )
 from apps.integrador.persistence.models import ControleSincronizacao
 from apps.integrador.persistence.repositorio_legado import (
@@ -149,16 +148,19 @@ def test_corpo_invalido(orquestrador: OrquestradorSincronizacao) -> None:
         orquestrador.processar({"id": 1})
 
 
-def test_tabela_sem_mapeador(
-    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+def test_tabela_sem_ajuste(
+    orquestrador: OrquestradorSincronizacao,
+    outbox: OutboxEmMemoria,
+    legado: RepositorioLegadoSimulado,
 ) -> None:
-    """Tabela sem mapeador é erro permanente e não cria controle."""
-    transaction_id = outbox.adicionar(tabela="tabela_inexistente")
+    """Tabela sem ajuste é gravada na tabela de mesmo nome do legado."""
+    transaction_id = outbox.adicionar(
+        tabela="feriado_calendario", payload={"id": 10, "nome": "Natal"}
+    )
 
-    with pytest.raises(TabelaSemMapeadorError):
-        orquestrador.processar(_corpo(transaction_id))
-
-    assert not ControleSincronizacao.objects.exists()
+    assert orquestrador.processar(_corpo(transaction_id)) is Decisao.APLICAR
+    assert legado.gravacoes[-1]["tabela"] == "feriado_calendario"
+    assert legado.gravacoes[-1]["dados"] == {"id": 10, "nome": "Natal"}
 
 
 def test_codigo_uuid_divergente(

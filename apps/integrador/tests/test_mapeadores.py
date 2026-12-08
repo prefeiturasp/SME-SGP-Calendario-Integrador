@@ -8,22 +8,19 @@ import pytest
 
 from apps.integrador.constants import Acao
 from apps.integrador.domain.events import RegistroOutbox
-from apps.integrador.domain.excecoes import (
-    MensagemInvalidaError,
-    TabelaSemMapeadorError,
-)
+from apps.integrador.domain.excecoes import MensagemInvalidaError
 from apps.integrador.services.mapeadores import obter_mapeador
-from apps.integrador.services.mapeadores.tipo_calendario import (
-    MapeadorTipoCalendario,
-)
+from apps.integrador.services.mapeadores.base import MapeadorLegado
 from apps.integrador.tests.dados import PAYLOAD_TIPO_CALENDARIO
 
 
-def _registro(payload: dict[str, Any]) -> RegistroOutbox:
-    """Monta um registro de ``tipo_calendario`` com o payload informado."""
+def _registro(
+    payload: dict[str, Any], tabela: str = "tipo_calendario"
+) -> RegistroOutbox:
+    """Monta um registro da outbox com o payload informado."""
     return RegistroOutbox(
         transaction_id=uuid4(),
-        tabela="tipo_calendario",
+        tabela=tabela,
         registro_id=10,
         codigo_uuid=uuid4(),
         acao=Acao.ALTERAR,
@@ -36,32 +33,46 @@ def _registro(payload: dict[str, Any]) -> RegistroOutbox:
 
 def test_tipo_calendario_mapeia_colunas_do_legado() -> None:
     """Renomeia a modalidade e descarta o codigo_uuid."""
-    linha = MapeadorTipoCalendario().mapear(_registro(PAYLOAD_TIPO_CALENDARIO))
+    linha = obter_mapeador("tipo_calendario").mapear(
+        _registro(PAYLOAD_TIPO_CALENDARIO)
+    )
 
     assert linha["id"] == 10
     assert linha["modalidade"] == 1
     assert linha["nome"] == "Calendário 2027"
-    assert "id_modalidade" not in linha
+    assert "modalidade_id" not in linha
     assert "codigo_uuid" not in linha
 
 
-def test_tipo_calendario_sem_coluna() -> None:
-    """Payload sem coluna esperada é erro permanente."""
+def test_tipo_calendario_sem_coluna_renomeada() -> None:
+    """Payload sem a coluna a renomear é erro permanente."""
     payload = dict(PAYLOAD_TIPO_CALENDARIO)
-    del payload["nome"]
+    del payload["modalidade_id"]
 
-    with pytest.raises(MensagemInvalidaError, match="nome"):
-        MapeadorTipoCalendario().mapear(_registro(payload))
-
-
-def test_obter_mapeador_por_tabela() -> None:
-    """Devolve o mapeador registrado para a tabela."""
-    assert isinstance(
-        obter_mapeador("tipo_calendario"), MapeadorTipoCalendario
-    )
+    with pytest.raises(MensagemInvalidaError, match="modalidade_id"):
+        obter_mapeador("tipo_calendario").mapear(_registro(payload))
 
 
-def test_obter_mapeador_tabela_desconhecida() -> None:
-    """Tabela sem mapeador é erro permanente."""
-    with pytest.raises(TabelaSemMapeadorError):
-        obter_mapeador("tabela_inexistente")
+def test_tabela_sem_ajuste_copia_as_colunas() -> None:
+    """Sem ajuste, cada coluna vai para a de mesmo nome no legado."""
+    payload = {
+        "id": 10,
+        "nome": "Natal",
+        "tipo_calendario_id": 3,
+        "codigo_uuid": str(uuid4()),
+    }
+
+    mapeador = obter_mapeador("evento")
+    linha = mapeador.mapear(_registro(payload, tabela="evento"))
+
+    assert mapeador.tabela_legado == "evento"
+    assert linha == {"id": 10, "nome": "Natal", "tipo_calendario_id": 3}
+
+
+def test_ignora_colunas_informadas() -> None:
+    """Colunas em ``ignorar`` não vão para o legado."""
+    mapeador = MapeadorLegado("evento", ignorar=frozenset({"nome"}))
+
+    linha = mapeador.mapear(_registro({"nome": "Natal"}, tabela="evento"))
+
+    assert linha == {"id": 10}

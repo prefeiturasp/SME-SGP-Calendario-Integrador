@@ -9,7 +9,7 @@ def test_fila_principal_igual_a_do_microsservico() -> None:
     """Mesmo nome, binding e dead-letter que o Microsserviço declara."""
     topologia: Any = criar_topologia()
 
-    assert topologia.exchange.name == "sme.sgp.calendario.eventos"
+    assert topologia.exchange.name == "sme.sgp.calendario.integracao"
     assert topologia.exchange.type == "direct"
     assert topologia.exchange.durable
     assert topologia.fila.name == "sme.sgp.calendario.integrador.outbox"
@@ -41,6 +41,6 @@ def test_retry_devolve_a_fila_principal() -> None:
         "sme.sgp.calendario.integrador.outbox.retry"
     )
     assert topologia.fila_retry.queue_arguments == {
-        "x-dead-letter-exchange": "sme.sgp.calendario.eventos",
+        "x-dead-letter-exchange": "sme.sgp.calendario.integracao",
         "x-dead-letter-routing-key": "calendario.outbox.disponivel",
     }
