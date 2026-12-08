@@ -9,7 +9,7 @@ def test_fila_principal_igual_a_do_microsservico() -> None:
     """Mesmo nome, binding e dead-letter que o Microsserviço declara."""
     topologia: Any = criar_topologia()
 
-    assert topologia.exchange.name == "sme.sgp.calendario.eventos"
+    assert topologia.exchange.name == "sme.sgp.calendario.integracao"
     assert topologia.exchange.type == "direct"
     assert topologia.exchange.durable
     assert topologia.fila.name == "sme.sgp.calendario.integrador.outbox"
