@@ -73,8 +73,8 @@ Erros e retentativas
       * - Erro
         - Tipo
         - Destino
-      * - Corpo fora do contrato, tabela sem mapeador, ``codigo_uuid``
-          divergente
+      * - Corpo fora do contrato, coluna a renomear ausente do payload,
+          ``codigo_uuid`` divergente
         - Permanente
         - Fila de falhas (DLQ)
       * - Lacuna de sequência, ``transaction_id`` ainda fora da outbox,
@@ -94,9 +94,12 @@ Conexões com o banco
    conexão nova, e o consumo continua sem reiniciar o worker.
 
 Novas tabelas
-   Cada tabela da outbox precisa de um mapeador em
-   ``services/mapeadores/``, registrado em ``MAPEADORES``. Tabela sem
-   mapeador é erro permanente e vai para a DLQ.
+   O payload vai para a tabela de mesmo nome no legado, coluna a coluna,
+   sem o ``codigo_uuid``, que o legado não tem. Tabela nova com os mesmos
+   nomes do legado não exige código. Quando um nome difere, a tabela ganha
+   uma entrada em ``MAPEADORES`` (``services/mapeadores/__init__.py``),
+   com ``renomear`` e, se preciso, ``ignorar``. Exemplo:
+   ``tipo_calendario`` renomeia ``modalidade_id`` para ``modalidade``.
 
 Logs
 ----

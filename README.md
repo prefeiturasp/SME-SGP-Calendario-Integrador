@@ -74,8 +74,10 @@ tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
 - **Erros:** mensagem fora do contrato vai direto para a DLQ; lacuna,
   outbox ainda sem o registro e falha de banco vão para o retry, até
   `MAX_TENTATIVAS_SINCRONIZACAO`.
-- **Novas tabelas:** cada tabela da outbox precisa de um mapeador em
-  `apps/integrador/services/mapeadores/`, registrado em `MAPEADORES`.
+- **Novas tabelas:** o payload vai para a tabela de mesmo nome no legado,
+  coluna a coluna, sem o `codigo_uuid`. Só quando um nome difere a tabela
+  entra em `MAPEADORES` (`apps/integrador/services/mapeadores/__init__.py`),
+  com `renomear` ou `ignorar`.
 - **Logs:** em pt-br, com o `AMBIENTE`, mostrando tabela, id e sequência,
   nunca o payload.
 - **Código:** pt-br, docstrings no padrão Google, black + ruff + mypy com
