@@ -1,13 +1,13 @@
-"""Registro dos mapeadores por tabela da outbox."""
+"""Mapeadores das tabelas da outbox para o legado."""
 
-from apps.integrador.domain.excecoes import TabelaSemMapeadorError
 from apps.integrador.services.mapeadores.base import MapeadorLegado
-from apps.integrador.services.mapeadores.tipo_calendario import (
-    MapeadorTipoCalendario,
-)
 
+# Só as tabelas cujas colunas diferem do legado. As demais são copiadas
+# coluna a coluna, com o mesmo nome.
 MAPEADORES: dict[str, MapeadorLegado] = {
-    "tipo_calendario": MapeadorTipoCalendario(),
+    "tipo_calendario": MapeadorLegado(
+        "tipo_calendario", renomear={"modalidade_id": "modalidade"}
+    ),
 }
 
 
@@ -18,14 +18,7 @@ def obter_mapeador(tabela: str) -> MapeadorLegado:
         tabela: Tabela informada na outbox.
 
     Returns:
-        Mapeador da tabela.
-
-    Raises:
-        TabelaSemMapeadorError: Se a tabela não tiver mapeador.
+        Mapeador com os ajustes da tabela ou, sem ajustes, o que copia as
+        colunas para a tabela de mesmo nome no legado.
     """
-    try:
-        return MAPEADORES[tabela]
-    except KeyError as erro:
-        raise TabelaSemMapeadorError(
-            f"Tabela {tabela} sem mapeador para o legado."
-        ) from erro
+    return MAPEADORES.get(tabela) or MapeadorLegado(tabela)

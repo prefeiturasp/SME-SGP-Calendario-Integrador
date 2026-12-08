@@ -8,10 +8,6 @@ class MensagemInvalidaError(ValueError):
     """
 
 
-class TabelaSemMapeadorError(MensagemInvalidaError):
-    """Tabela da outbox sem mapeador para o legado."""
-
-
 class IdentidadeRegistroError(MensagemInvalidaError):
     """``codigo_uuid`` diferente do já registrado para o mesmo registro."""
 

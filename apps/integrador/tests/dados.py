@@ -16,7 +16,7 @@ PAYLOAD_TIPO_CALENDARIO: dict[str, Any] = {
     "situacao": True,
     "migrado": False,
     "semestre": None,
-    "id_modalidade": 1,
+    "modalidade_id": 1,
     "periodo": 1,
     "excluido": False,
     "codigo_uuid": "0b7e3c1a-2f4d-4e5b-8c6d-7e8f9a0b1c2d",
