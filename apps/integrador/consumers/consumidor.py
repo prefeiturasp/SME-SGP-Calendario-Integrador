@@ -64,8 +64,6 @@ class ProcessadorMensagens:
             corpo: Corpo JSON já decodificado.
             mensagem: Mensagem AMQP recebida.
         """
-        # Descarta conexões quebradas, por exemplo depois de uma queda do
-        # banco, para a próxima mensagem abrir uma nova.
         close_old_connections()
         try:
             self.orquestrador.processar(corpo)
@@ -111,8 +109,7 @@ class ProcessadorMensagens:
             decisao.tentativas,
             erro,
         )
-        # Exchange padrão: entrega direto na fila de retry. A mensagem
-        # sai persistente, o padrão do kombu, e expira depois da espera.
+
         self.produtor.publish(
             corpo,
             exchange="",

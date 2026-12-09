@@ -14,8 +14,6 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 app = Celery("integrador")
 app.config_from_object("django.conf:settings", namespace="CELERY")
 
-# Consumidor das mensagens do Calendário. Registrado pelo caminho, em
-# texto, para só ser importado quando o worker sobe, com o Django pronto.
 app.steps["consumer"].add(
     "apps.integrador.consumers.consumidor:ConsumidorEventosCalendario"
 )

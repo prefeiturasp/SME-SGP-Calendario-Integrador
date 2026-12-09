@@ -8,7 +8,6 @@ from apps.integrador.persistence.repositorio_outbox import RepositorioOutbox
 
 CODIGO_UUID = UUID("0b7e3c1a-2f4d-4e5b-8c6d-7e8f9a0b1c2d")
 
-# Linha de tipo_calendario do Microsserviço, como vai no payload da outbox.
 PAYLOAD_TIPO_CALENDARIO: dict[str, Any] = {
     "id": 10,
     "ano_letivo": 2027,

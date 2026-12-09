@@ -2,8 +2,6 @@
 
 from apps.integrador.services.mapeadores.base import MapeadorLegado
 
-# Só as tabelas cujas colunas diferem do legado. As demais são copiadas
-# coluna a coluna, com o mesmo nome.
 MAPEADORES: dict[str, MapeadorLegado] = {
     "tipo_calendario": MapeadorLegado(
         "tipo_calendario", renomear={"modalidade_id": "modalidade"}

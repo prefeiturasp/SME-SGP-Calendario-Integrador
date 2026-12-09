@@ -8,7 +8,6 @@ release = "0.1.0"
 
 extensions: list[str] = []
 
-# contexto/ guarda material de apoio em Markdown, fora do Sphinx.
 exclude_patterns = ["_build", "contexto", "Thumbs.db", ".DS_Store"]
 
 language = "pt_BR"

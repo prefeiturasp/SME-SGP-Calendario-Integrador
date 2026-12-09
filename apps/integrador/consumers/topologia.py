@@ -60,8 +60,6 @@ def criar_topologia() -> Topologia:
         routing_key=settings.RABBITMQ_DEAD_LETTER_ROUTING_KEY,
         durable=True,
     )
-    # Sem TTL na fila: a espera vai em cada mensagem (``expiration``), e
-    # mudar ESPERA_RETENTATIVA_SEGUNDOS não exige recriar a fila.
     fila_retry = Queue(
         settings.RABBITMQ_RETRY_QUEUE,
         durable=True,

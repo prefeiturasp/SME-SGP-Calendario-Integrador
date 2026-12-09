@@ -7,7 +7,6 @@ from typing import Any
 from apps.integrador.domain.events import RegistroOutbox
 from apps.integrador.domain.excecoes import MensagemInvalidaError
 
-# Colunas do Microsserviço que não existem nas tabelas do legado.
 COLUNAS_IGNORADAS = frozenset({"codigo_uuid"})
 
 
