@@ -54,13 +54,14 @@ def test_configurar_banco_le_variaveis_e_define_search_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Com as variáveis definidas, monta PostgreSQL no schema pedido."""
-    for sufixo, valor in {
+    valores = {
         "NOME": "nome",
         "USUARIO": "usuario",
-        "SENHA": "senha",
+        "SENHA": "valor-de-teste",
         "HOST": "host",
         "PORTA": "porta",
-    }.items():
+    }
+    for sufixo, valor in valores.items():
         monkeypatch.setenv(f"CALENDARIO_DB_{sufixo}", valor)
 
     banco = modulo_settings._configurar_banco("CALENDARIO_DB", "calendario")
@@ -69,7 +70,7 @@ def test_configurar_banco_le_variaveis_e_define_search_path(
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "nome",
         "USER": "usuario",
-        "PASSWORD": "senha",
+        "PASSWORD": valores["SENHA"],
         "HOST": "host",
         "PORT": "porta",
         "OPTIONS": {"options": "-c search_path=calendario,public"},

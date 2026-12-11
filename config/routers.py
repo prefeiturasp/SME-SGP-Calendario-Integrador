@@ -13,17 +13,16 @@ class RoteadorBancos:
     def allow_migrate(
         self,
         db: str,
-        app_label: str,
-        model_name: str | None = None,
-        **hints: Any,
+        _app_label: str,
+        **_hints: Any,
     ) -> bool:
         """Informa se uma migration pode rodar no banco.
 
         Args:
             db: Alias do banco de destino.
-            app_label: App dono da migration.
-            model_name: Model afetado, quando houver.
-            **hints: Informações extras repassadas pelo Django.
+            _app_label: App dono da migration. Não usado.
+            **_hints: ``model_name`` e outras informações repassadas pelo
+                Django. Não usados.
 
         Returns:
             True apenas para o banco ``default``.
