@@ -111,7 +111,7 @@ class OrquestradorSincronizacao:
                     registro.sequencia,
                     controle["ultima_sequencia"],
                 )
-                return decisao
+                return Decisao.DESCARTAR
 
             if registro.acao is Acao.EXCLUIR:
                 self.repositorio_legado.excluir_logicamente(
@@ -133,4 +133,4 @@ class OrquestradorSincronizacao:
             registro.registro_id,
             registro.sequencia,
         )
-        return decisao
+        return Decisao.APLICAR
