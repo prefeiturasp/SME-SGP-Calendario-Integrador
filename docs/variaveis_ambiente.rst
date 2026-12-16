@@ -22,16 +22,39 @@ Aplicação
 
    * - Variável
      - Descrição
-   * - ``AMBIENTE``
-     - ``local`` ou ``test``. Aparece em cada linha de log.
-   * - ``LOG_NIVEL``
-     - Nível do log (``INFO``, ``DEBUG``, ...).
    * - ``DJANGO_SECRET_KEY``
      - Chave secreta do Django. Sem ela, o servidor não sobe.
    * - ``DJANGO_DEBUG``
      - ``1`` para desenvolvimento, ``0`` para produção.
    * - ``DJANGO_ALLOWED_HOSTS``
      - Hosts aceitos, separados por vírgula.
+
+Logs e tracing
+--------------
+
+Lidas pelo SME Sidecar SDK.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Variável
+     - Descrição
+   * - ``SME_SERVICE_NAME``, ``SME_SERVICE_VERSION``, ``SME_ENVIRONMENT``
+     - Nome, versão e ambiente do serviço nos logs e traces.
+   * - ``SME_LOG_LEVEL``
+     - Nível do log (``INFO``, ``DEBUG``, ...). Sem ela, o SDK usa
+       ``ERROR`` e os logs da sincronização não aparecem.
+   * - ``SME_LOG_FORMAT``
+     - ``json`` (padrão) ou ``console``.
+   * - ``SME_OTEL_ENABLED``
+     - ``true`` liga o tracing (padrão ``false``).
+   * - ``SME_OTEL_EXPORTER_OTLP_ENDPOINT``,
+       ``SME_OTEL_EXPORTER_OTLP_HEADERS``,
+       ``SME_OTEL_EXPORTER_OTLP_INSECURE``
+     - Collector OTLP, autenticação e uso sem TLS. Fora do ambiente local,
+       use ``false`` na última.
+   * - ``SME_BROKER_URL``, ``SME_LOG_QUEUE``
+     - Broker e fila de logs. Sem a fila, os logs saem só no console.
 
 Bancos de dados
 ---------------

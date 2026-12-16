@@ -104,7 +104,14 @@ Novas tabelas
 Logs
 ----
 
-- Cada linha traz o ``AMBIENTE`` e o nome do módulo.
+- O SME Sidecar SDK é inicializado no ``ready()`` do app ``core``, no
+  ``web`` e no ``worker``, e formata os logs em JSON.
+- Cada linha traz o serviço, o ambiente e o nome do módulo.
+- O consumidor usa o ``transaction_id`` da mensagem como id de correlação.
+  Ele sai no campo ``request_id`` de todos os logs da mensagem: leitura da
+  ``outbox``, gravação, retry e DLQ.
+- Com ``SME_OTEL_ENABLED=true``, cada mensagem gera um span
+  ``processar_mensagem``.
 - Os logs da sincronização mostram tabela, id do registro e sequência,
   nunca o conteúdo do payload, para não expor dados pessoais.
 

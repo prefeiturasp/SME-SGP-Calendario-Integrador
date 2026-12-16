@@ -78,8 +78,9 @@ tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
   coluna a coluna, sem o `codigo_uuid`. Só quando um nome difere a tabela
   entra em `MAPEADORES` (`apps/integrador/services/mapeadores/__init__.py`),
   com `renomear` ou `ignorar`.
-- **Logs:** em pt-br, com o `AMBIENTE`, mostrando tabela, id e sequência,
-  nunca o payload.
+- **Logs:** em JSON, pelo SME Sidecar SDK. O `request_id` de cada linha é o
+  `transaction_id` da mensagem. Mostram tabela, id e sequência, nunca o
+  payload.
 - **Código:** pt-br, docstrings no padrão Google, black + ruff + mypy com
   79 colunas e cobertura mínima de 80%.
 
@@ -101,8 +102,12 @@ cp .env.example .env
 
 | Variável | Descrição |
 |----------|-----------|
-| `AMBIENTE` | `local` ou `test`. Aparece em cada linha de log. |
-| `LOG_NIVEL` | Nível do log (`INFO`, `DEBUG`, ...). |
+| `SME_SERVICE_NAME`, `SME_SERVICE_VERSION`, `SME_ENVIRONMENT` | Nome, versão e ambiente do serviço nos logs e traces. |
+| `SME_LOG_LEVEL` | Nível do log (`INFO`, `DEBUG`, ...). Sem ela, o SDK usa `ERROR`. |
+| `SME_LOG_FORMAT` | `json` (padrão) ou `console`. |
+| `SME_OTEL_ENABLED` | `true` liga o tracing (padrão `false`). |
+| `SME_OTEL_EXPORTER_OTLP_ENDPOINT`, `SME_OTEL_EXPORTER_OTLP_HEADERS`, `SME_OTEL_EXPORTER_OTLP_INSECURE` | Collector OTLP, autenticação e uso sem TLS. |
+| `SME_BROKER_URL`, `SME_LOG_QUEUE` | Broker e fila de logs. Sem a fila, os logs saem só no console. |
 | `DJANGO_SECRET_KEY` | Chave secreta do Django. Sem ela, o servidor não sobe. |
 | `DJANGO_DEBUG` | `1` para desenvolvimento, `0` para produção. |
 | `DJANGO_ALLOWED_HOSTS` | Hosts aceitos, separados por vírgula. |
