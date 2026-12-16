@@ -25,6 +25,7 @@ Estrutura do projeto
          repository.py      Última sequência aplicada por registro
          repositorio_outbox.py  Leitura da outbox no SGP_CALENDARIO_DB
          repositorio_legado.py  Gravação no legado
+         estrutura_legado.py  Colunas e chaves das tabelas do legado
          queries.py         SQL da outbox e do legado
        migrations/          Tabela de controle no schema do integrador
        tests/               Testes do app

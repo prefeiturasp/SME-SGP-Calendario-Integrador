@@ -71,11 +71,15 @@ tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
 - **Ordem:** próxima sequência é aplicada, a repetida ou antiga é
   descartada e a adiantada vai para o retry, sem bloquear outros registros.
   `SELECT ... FOR UPDATE` serializa réplicas com o mesmo registro.
-- **Erros:** mensagem fora do contrato vai direto para a DLQ; lacuna,
-  outbox ainda sem o registro e falha de banco vão para o retry, até
-  `MAX_TENTATIVAS_SINCRONIZACAO`.
+- **Erros:** mensagem fora do contrato e tabela ou coluna inexistente no
+  legado vão direto para a DLQ; lacuna, outbox ainda sem o registro,
+  registro apontado ainda fora do legado e falha de banco vão para o retry,
+  até `MAX_TENTATIVAS_SINCRONIZACAO`.
 - **Gravação no legado:** upsert pelo `codigo_uuid`, com `id` gerado pelo
-  legado, e exclusão lógica.
+  legado, e exclusão lógica. Tabela sem a coluna `excluido` tem a linha
+  apagada.
+- **Chaves estrangeiras:** gravadas com o id do legado, achado pelo
+  `<campo>_codigo_uuid` do payload. Modalidade, DRE e UE são repassadas.
 - **Novas tabelas:** o payload vai para a tabela de mesmo nome no legado,
   coluna a coluna, sem o `id`. Só quando um nome difere a tabela
   entra em `MAPEADORES` (`apps/integrador/services/mapeadores/__init__.py`),

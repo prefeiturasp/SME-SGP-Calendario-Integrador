@@ -74,11 +74,13 @@ Erros e retentativas
         - Tipo
         - Destino
       * - Corpo fora do contrato, coluna a renomear ausente do payload,
-          ``codigo_uuid`` divergente
+          ``codigo_uuid`` divergente, tabela ou coluna inexistente no
+          legado, chave estrangeira sem ``codigo_uuid``
         - Permanente
         - Fila de falhas (DLQ)
       * - Lacuna de sequência, ``transaction_id`` ainda fora da outbox,
-          registro a excluir ausente do legado, falha de banco
+          registro a excluir ou registro apontado por chave estrangeira
+          ausente do legado, falha de banco
         - Transitório
         - Fila de retry
 
@@ -91,8 +93,25 @@ Erros e retentativas
 Gravação no legado
    ``INSERIR`` e ``ALTERAR`` fazem upsert pelo ``codigo_uuid``; o legado gera
    o próprio ``id``. ``EXCLUIR`` marca ``excluido`` e grava a data e a
-   autoria. Os nomes de schema, tabela e coluna entram no SQL com
-   ``psycopg.sql.Identifier``, e os valores, como parâmetros.
+   autoria. Se a tabela não tem a coluna ``excluido``, como
+   ``fechamento_reabertura_bimestre``, a linha é apagada. Os nomes de
+   schema, tabela e coluna entram no SQL com ``psycopg.sql.Identifier``, e
+   os valores, como parâmetros.
+
+Estrutura do legado
+   As colunas e as chaves estrangeiras vêm do catálogo do ``SGP_DB``. As
+   colunas de auditoria e ``excluido`` são descartadas quando a tabela do
+   legado não as tem. A falta de qualquer outra coluna é erro permanente,
+   para nenhum dado ser perdido sem aviso.
+
+Chaves estrangeiras
+   Os ids diferem entre os bancos. Por isso, cada chave do payload
+   (``tipo_calendario_id``) vem com o ``codigo_uuid`` do registro apontado
+   (``tipo_calendario_codigo_uuid``), e o Integrador grava o id que esse
+   registro tem no legado. Se ele ainda não existe, a mensagem vai para o
+   retry. Modalidade, DRE e UE são gravadas com o valor do payload.
+   As chaves que o legado usa sem constraint ficam em
+   ``REFERENCIAS_SEM_CONSTRAINT`` (``persistence/estrutura_legado.py``).
 
 Modo de gravação
    ``MODO_GRAVACAO_LEGADO=simulado`` (padrão) só registra em log o que seria
@@ -113,6 +132,8 @@ Novas tabelas
    uma entrada em ``MAPEADORES`` (``services/mapeadores/__init__.py``),
    com ``renomear`` e, se preciso, ``ignorar``. Exemplo:
    ``tipo_calendario`` renomeia ``modalidade_id`` para ``modalidade``.
+   Chave estrangeira sem constraint no legado entra em
+   ``REFERENCIAS_SEM_CONSTRAINT``.
 
 Logs
 ----
