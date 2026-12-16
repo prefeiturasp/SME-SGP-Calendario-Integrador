@@ -19,5 +19,12 @@ class OutboxNaoEncontradaError(Exception):
     """
 
 
+class RegistroLegadoNaoEncontradoError(Exception):
+    """Registro a excluir não existe no legado.
+
+    Erro transitório: a carga do registro pode ainda não ter terminado.
+    """
+
+
 class LacunaSequenciaError(Exception):
     """Sequência maior que a próxima esperada; a mensagem deve esperar."""

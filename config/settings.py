@@ -207,6 +207,10 @@ RABBITMQ_RETRY_QUEUE = os.environ.get(
     "RABBITMQ_RETRY_QUEUE", "sme.sgp.calendario.integrador.outbox.retry"
 )
 
+# Gravação nas tabelas do legado: ``simulado`` só registra em log;
+# ``real`` grava no SGP_DB.
+MODO_GRAVACAO_LEGADO = os.environ.get("MODO_GRAVACAO_LEGADO", "simulado")
+
 # Retentativas: quantas vezes uma mensagem volta pela fila de retry e
 # quanto tempo ela espera lá antes de voltar à fila principal.
 MAX_TENTATIVAS_SINCRONIZACAO = int(

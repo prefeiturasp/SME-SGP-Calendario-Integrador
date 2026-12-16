@@ -18,7 +18,7 @@ from apps.integrador.persistence.repositorio_legado import (
     RepositorioLegadoSimulado,
 )
 from apps.integrador.services.orquestrador import OrquestradorSincronizacao
-from apps.integrador.tests.dados import OutboxEmMemoria
+from apps.integrador.tests.dados import CODIGO_UUID, OutboxEmMemoria
 
 pytestmark = pytest.mark.django_db
 
@@ -98,7 +98,12 @@ def test_excluir_faz_exclusao_logica(
         {
             "operacao": "excluir_logicamente",
             "tabela": "tipo_calendario",
-            "id_registro": 10,
+            "codigo_uuid": CODIGO_UUID,
+            "auditoria": {
+                "alterado_em": None,
+                "alterado_por": None,
+                "alterado_rf": None,
+            },
         }
     ]
 
@@ -160,7 +165,10 @@ def test_tabela_sem_ajuste(
 
     assert orquestrador.processar(_corpo(transaction_id)) is Decisao.APLICAR
     assert legado.gravacoes[-1]["tabela"] == "feriado_calendario"
-    assert legado.gravacoes[-1]["dados"] == {"id": 10, "nome": "Natal"}
+    assert legado.gravacoes[-1]["dados"] == {
+        "nome": "Natal",
+        "codigo_uuid": CODIGO_UUID,
+    }
 
 
 def test_codigo_uuid_divergente(

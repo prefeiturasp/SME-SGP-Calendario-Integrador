@@ -17,7 +17,7 @@ from apps.integrador.domain.excecoes import (
 from apps.integrador.domain.policies import PoliticaSincronizacao
 from apps.integrador.persistence.repositorio_legado import (
     RepositorioLegado,
-    RepositorioLegadoSimulado,
+    criar_repositorio_legado,
 )
 from apps.integrador.persistence.repositorio_outbox import RepositorioOutbox
 from apps.integrador.persistence.repository import (
@@ -49,7 +49,7 @@ class OrquestradorSincronizacao:
             repositorio_controle or RepositorioControleSincronizacao()
         )
         self.repositorio_legado = (
-            repositorio_legado or RepositorioLegadoSimulado()
+            repositorio_legado or criar_repositorio_legado()
         )
 
     def processar(self, corpo: object) -> Decisao:
@@ -70,6 +70,8 @@ class OrquestradorSincronizacao:
                 contrato. Erro permanente.
             OutboxNaoEncontradaError: Se o ``transaction_id`` não estiver
                 na outbox. Erro transitório.
+            RegistroLegadoNaoEncontradoError: Se o registro a excluir não
+                existir no legado. Erro transitório.
             LacunaSequenciaError: Se faltar sequência anterior do mesmo
                 registro.
         """
@@ -121,7 +123,9 @@ class OrquestradorSincronizacao:
 
             if registro.acao is Acao.EXCLUIR:
                 self.repositorio_legado.excluir_logicamente(
-                    mapeador.tabela_legado, registro.registro_id
+                    mapeador.tabela_legado,
+                    registro.codigo_uuid,
+                    mapeador.mapear_auditoria(registro),
                 )
             else:
                 self.repositorio_legado.inserir_ou_atualizar(

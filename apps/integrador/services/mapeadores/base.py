@@ -7,7 +7,8 @@ from typing import Any
 from apps.integrador.domain.events import RegistroOutbox
 from apps.integrador.domain.excecoes import MensagemInvalidaError
 
-COLUNAS_IGNORADAS = frozenset({"codigo_uuid"})
+COLUNAS_IGNORADAS = frozenset({"id"})
+COLUNAS_AUDITORIA = ("alterado_em", "alterado_por", "alterado_rf")
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,9 @@ class MapeadorLegado:
     def mapear(self, registro: RegistroOutbox) -> dict[str, Any]:
         """Monta as colunas do legado a partir do registro da outbox.
 
+        O ``id`` do Microsserviço não vai: o legado gera o próprio, e o
+        ``codigo_uuid`` liga os dois registros.
+
         Args:
             registro: Registro lido da outbox.
 
@@ -53,5 +57,20 @@ class MapeadorLegado:
             for coluna, valor in registro.payload.items()
             if coluna not in ignoradas
         }
-        linha["id"] = registro.registro_id
+        linha["codigo_uuid"] = registro.codigo_uuid
         return linha
+
+    def mapear_auditoria(self, registro: RegistroOutbox) -> dict[str, Any]:
+        """Separa a data e a autoria de uma exclusão.
+
+        Args:
+            registro: Registro lido da outbox, com a ação ``EXCLUIR``.
+
+        Returns:
+            Colunas de auditoria presentes no payload.
+        """
+        return {
+            coluna: registro.payload[coluna]
+            for coluna in COLUNAS_AUDITORIA
+            if coluna in registro.payload
+        }

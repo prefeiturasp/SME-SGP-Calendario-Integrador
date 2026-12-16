@@ -32,16 +32,16 @@ def _registro(
 
 
 def test_tipo_calendario_mapeia_colunas_do_legado() -> None:
-    """Renomeia a modalidade e descarta o codigo_uuid."""
-    linha = obter_mapeador("tipo_calendario").mapear(
-        _registro(PAYLOAD_TIPO_CALENDARIO)
-    )
+    """Renomeia a modalidade, descarta o id e mantém o codigo_uuid."""
+    registro = _registro(PAYLOAD_TIPO_CALENDARIO)
 
-    assert linha["id"] == 10
+    linha = obter_mapeador("tipo_calendario").mapear(registro)
+
+    assert linha["codigo_uuid"] == registro.codigo_uuid
     assert linha["modalidade"] == 1
     assert linha["nome"] == "Calendário 2027"
     assert "modalidade_id" not in linha
-    assert "codigo_uuid" not in linha
+    assert "id" not in linha
 
 
 def test_tipo_calendario_sem_coluna_renomeada() -> None:
@@ -63,16 +63,30 @@ def test_tabela_sem_ajuste_copia_as_colunas() -> None:
     }
 
     mapeador = obter_mapeador("evento")
-    linha = mapeador.mapear(_registro(payload, tabela="evento"))
+    registro = _registro(payload, tabela="evento")
+    linha = mapeador.mapear(registro)
 
     assert mapeador.tabela_legado == "evento"
-    assert linha == {"id": 10, "nome": "Natal", "tipo_calendario_id": 3}
+    assert linha == {
+        "nome": "Natal",
+        "tipo_calendario_id": 3,
+        "codigo_uuid": registro.codigo_uuid,
+    }
 
 
 def test_ignora_colunas_informadas() -> None:
     """Colunas em ``ignorar`` não vão para o legado."""
     mapeador = MapeadorLegado("evento", ignorar=frozenset({"nome"}))
 
-    linha = mapeador.mapear(_registro({"nome": "Natal"}, tabela="evento"))
+    registro = _registro({"nome": "Natal"}, tabela="evento")
 
-    assert linha == {"id": 10}
+    assert mapeador.mapear(registro) == {"codigo_uuid": registro.codigo_uuid}
+
+
+def test_auditoria_da_exclusao() -> None:
+    """Só a data e a autoria vão na exclusão."""
+    auditoria = obter_mapeador("evento").mapear_auditoria(
+        _registro({"nome": "Natal", "alterado_por": "Maria"})
+    )
+
+    assert auditoria == {"alterado_por": "Maria"}
