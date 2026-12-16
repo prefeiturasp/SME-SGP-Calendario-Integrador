@@ -51,10 +51,10 @@ def test_configurar_banco_sem_nome_usa_sqlite(
     assert banco["ENGINE"] == "django.db.backends.sqlite3"
 
 
-def test_configurar_banco_le_variaveis_e_define_search_path(
+def test_configurar_banco_le_variaveis_do_ambiente(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Com as variáveis definidas, monta PostgreSQL no schema pedido."""
+    """Monta PostgreSQL com schema, pool e timeouts configurados."""
     valores = {
         "NOME": "nome",
         "USUARIO": "usuario",
@@ -65,6 +65,11 @@ def test_configurar_banco_le_variaveis_e_define_search_path(
     for sufixo, valor in valores.items():
         monkeypatch.setenv(f"CALENDARIO_DB_{sufixo}", valor)
 
+    monkeypatch.setattr(modulo_settings, "DB_POOL_MINIMO", 2)
+    monkeypatch.setattr(modulo_settings, "DB_POOL_MAXIMO", 6)
+    monkeypatch.setattr(modulo_settings, "DB_TIMEOUT_CONEXAO_SEGUNDOS", 5)
+    monkeypatch.setattr(modulo_settings, "DB_TIMEOUT_CONSULTA_SEGUNDOS", 20)
+
     banco = modulo_settings._configurar_banco("CALENDARIO_DB", "calendario")
 
     assert banco == {
@@ -74,7 +79,14 @@ def test_configurar_banco_le_variaveis_e_define_search_path(
         "PASSWORD": valores["SENHA"],
         "HOST": "host",
         "PORT": "porta",
-        "OPTIONS": {"options": "-c search_path=calendario,public"},
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "connect_timeout": 5,
+            "options": (
+                "-c search_path=calendario,public -c statement_timeout=20s"
+            ),
+            "pool": {"min_size": 2, "max_size": 6, "timeout": 5},
+        },
     }
 
 

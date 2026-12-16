@@ -68,11 +68,28 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Bancos de dados.
-#   default: SGP_DB (legado). O integrador escreve só no schema próprio.
+#   default: SGP_DB (legado). O controle de sincronização fica no schema
+#   do integrador; as tabelas do legado, em SCHEMA_TABELAS_LEGADO.
 #   calendario: SGP_CALENDARIO_DB. Somente leitura da outbox.
 ALIAS_BANCO_CALENDARIO = "calendario"
-SCHEMA_INTEGRADOR = os.environ.get("SGP_DB_SCHEMA", "integrador_calendario")
+SCHEMA_CONTROLE_SINCRONIZACAO = os.environ.get(
+    "SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO", "integrador_calendario"
+)
+SCHEMA_TABELAS_LEGADO = os.environ.get(
+    "SGP_DB_SCHEMA_TABELAS_LEGADO", "public"
+)
 SCHEMA_CALENDARIO = os.environ.get("CALENDARIO_DB_SCHEMA", "calendario")
+
+# Pool e timeouts, iguais nos dois bancos. Estourar um timeout é falha
+# transitória: a mensagem vai para o retry.
+DB_POOL_MINIMO = int(os.environ.get("DB_POOL_MINIMO", "1"))
+DB_POOL_MAXIMO = int(os.environ.get("DB_POOL_MAXIMO", "4"))
+DB_TIMEOUT_CONEXAO_SEGUNDOS = int(
+    os.environ.get("DB_TIMEOUT_CONEXAO_SEGUNDOS", "10")
+)
+DB_TIMEOUT_CONSULTA_SEGUNDOS = int(
+    os.environ.get("DB_TIMEOUT_CONSULTA_SEGUNDOS", "30")
+)
 
 _SQLITE_EM_MEMORIA = {
     "ENGINE": "django.db.backends.sqlite3",
@@ -104,7 +121,20 @@ def _configurar_banco(prefixo: str, schema: str) -> dict[str, Any]:
         "PASSWORD": os.environ.get(f"{prefixo}_SENHA", ""),
         "HOST": os.environ.get(f"{prefixo}_HOST", ""),
         "PORT": os.environ.get(f"{prefixo}_PORTA", ""),
-        "OPTIONS": {"options": f"-c search_path={schema},public"},
+        # Testa a conexão ao tirá-la do pool e troca a que caiu.
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "connect_timeout": DB_TIMEOUT_CONEXAO_SEGUNDOS,
+            "options": (
+                f"-c search_path={schema},public "
+                f"-c statement_timeout={DB_TIMEOUT_CONSULTA_SEGUNDOS}s"
+            ),
+            "pool": {
+                "min_size": DB_POOL_MINIMO,
+                "max_size": DB_POOL_MAXIMO,
+                "timeout": DB_TIMEOUT_CONEXAO_SEGUNDOS,
+            },
+        },
     }
 
 
@@ -117,7 +147,7 @@ TESTES_COM_POSTGRES = os.environ.get("TESTES_COM_POSTGRES") == "1"
 if EM_TESTE:
     DATABASES = {
         "default": (
-            _configurar_banco("SGP_DB", SCHEMA_INTEGRADOR)
+            _configurar_banco("SGP_DB", SCHEMA_CONTROLE_SINCRONIZACAO)
             if TESTES_COM_POSTGRES
             else dict(_SQLITE_EM_MEMORIA)
         ),
@@ -125,7 +155,7 @@ if EM_TESTE:
     }
 else:
     DATABASES = {
-        "default": _configurar_banco("SGP_DB", SCHEMA_INTEGRADOR),
+        "default": _configurar_banco("SGP_DB", SCHEMA_CONTROLE_SINCRONIZACAO),
         ALIAS_BANCO_CALENDARIO: _configurar_banco(
             "CALENDARIO_DB", SCHEMA_CALENDARIO
         ),
