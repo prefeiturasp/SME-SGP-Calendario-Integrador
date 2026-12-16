@@ -139,8 +139,8 @@ def _configurar_banco(prefixo: str, schema: str) -> dict[str, Any]:
 
 
 # Testes (manage.py test ou pytest) usam SQLite em memória. Com
-# TESTES_COM_POSTGRES=1, o default usa o PostgreSQL do .env, para os
-# testes que dependem do SELECT ... FOR UPDATE.
+# TESTES_COM_POSTGRES=1, os dois bancos usam o PostgreSQL do .env, para
+# os testes marcados com postgres.
 EM_TESTE = "test" in sys.argv or "pytest" in sys.modules
 TESTES_COM_POSTGRES = os.environ.get("TESTES_COM_POSTGRES") == "1"
 
@@ -151,7 +151,11 @@ if EM_TESTE:
             if TESTES_COM_POSTGRES
             else dict(_SQLITE_EM_MEMORIA)
         ),
-        ALIAS_BANCO_CALENDARIO: dict(_SQLITE_EM_MEMORIA),
+        ALIAS_BANCO_CALENDARIO: (
+            _configurar_banco("CALENDARIO_DB", SCHEMA_CALENDARIO)
+            if TESTES_COM_POSTGRES
+            else dict(_SQLITE_EM_MEMORIA)
+        ),
     }
 else:
     DATABASES = {

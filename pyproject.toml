@@ -40,7 +40,7 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["apps"]
 python_files = ["test_*.py"]
 markers = [
-    "postgres: precisa de PostgreSQL; roda com make test-postgres",
+    "postgres: precisa de PostgreSQL e RabbitMQ; roda com make test-postgres",
 ]
 
 [tool.coverage.run]
