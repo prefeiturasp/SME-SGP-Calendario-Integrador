@@ -181,6 +181,9 @@ Testes
 - Os testes de concorrência, conexão e gravação no legado são marcados com
   ``@pytest.mark.postgres`` e rodam com ``make test-postgres``, porque
   dependem do PostgreSQL.
+- ``test_fluxo_legado.py`` também usa o RabbitMQ: publica o
+  ``transaction_id``, consome como o worker e confere a linha no legado, o
+  retry e a DLQ. As filas e os bancos são só do teste.
 
 Configuração
 ------------
