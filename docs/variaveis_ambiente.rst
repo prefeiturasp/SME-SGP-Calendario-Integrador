@@ -88,6 +88,9 @@ Bancos de dados
    * - ``DB_TIMEOUT_CONSULTA_SEGUNDOS``
      - Duração máxima de um comando SQL, com a espera por lock (padrão
        ``30``).
+   * - ``MODO_GRAVACAO_LEGADO``
+     - ``simulado`` (padrão) só registra em log; ``real`` grava nas tabelas
+       do legado.
 
 Sem ``SGP_DB_NOME`` ou ``CALENDARIO_DB_NOME``, o banco correspondente cai
 para SQLite em memória.

@@ -78,7 +78,7 @@ Erros e retentativas
         - Permanente
         - Fila de falhas (DLQ)
       * - Lacuna de sequência, ``transaction_id`` ainda fora da outbox,
-          falha de banco
+          registro a excluir ausente do legado, falha de banco
         - Transitório
         - Fila de retry
 
@@ -87,6 +87,17 @@ Erros e retentativas
    retry vai em cada mensagem (``expiration``), e não como argumento da
    fila; assim, mudar ``ESPERA_RETENTATIVA_SEGUNDOS`` não exige recriar a
    fila no RabbitMQ.
+
+Gravação no legado
+   ``INSERIR`` e ``ALTERAR`` fazem upsert pelo ``codigo_uuid``; o legado gera
+   o próprio ``id``. ``EXCLUIR`` marca ``excluido`` e grava a data e a
+   autoria. Os nomes de schema, tabela e coluna entram no SQL com
+   ``psycopg.sql.Identifier``, e os valores, como parâmetros.
+
+Modo de gravação
+   ``MODO_GRAVACAO_LEGADO=simulado`` (padrão) só registra em log o que seria
+   gravado; ``real`` grava no ``SGP_DB``. O controle de sequência é gravado
+   nos dois modos.
 
 Conexões com o banco
    Cada banco tem um pool de conexões. O consumidor devolve a conexão ao
@@ -97,8 +108,8 @@ Conexões com o banco
 
 Novas tabelas
    O payload vai para a tabela de mesmo nome no legado, coluna a coluna,
-   sem o ``codigo_uuid``, que o legado não tem. Tabela nova com os mesmos
-   nomes do legado não exige código. Quando um nome difere, a tabela ganha
+   sem o ``id``, que é gerado pelo legado. Tabela nova com os mesmos nomes
+   do legado não exige código. Quando um nome difere, a tabela ganha
    uma entrada em ``MAPEADORES`` (``services/mapeadores/__init__.py``),
    com ``renomear`` e, se preciso, ``ignorar``. Exemplo:
    ``tipo_calendario`` renomeia ``modalidade_id`` para ``modalidade``.
@@ -146,7 +157,7 @@ Testes
 - ``test_criterios.py`` cobre os critérios de aceite: mensagem repetida,
   mensagem antiga, mensagens fora de ordem e lacuna que não bloqueia
   outros registros.
-- Os testes de concorrência e de conexão são marcados com
+- Os testes de concorrência, conexão e gravação no legado são marcados com
   ``@pytest.mark.postgres`` e rodam com ``make test-postgres``, porque
   dependem do PostgreSQL.
 

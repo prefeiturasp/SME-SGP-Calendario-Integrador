@@ -51,7 +51,7 @@ Componentes do C3 do worker de sincronização (Portal de Arquitetura):
 | SynchOrchestrator | `apps/integrador/services/orquestrador.py` |
 | LegacyMapper | `apps/integrador/services/mapeadores/` |
 | RetryManager | `apps/integrador/services/retentativas.py` |
-| LegacyRepository | `apps/integrador/persistence/repositorio_legado.py` (gravação simulada nesta versão) |
+| LegacyRepository | `apps/integrador/persistence/repositorio_legado.py` |
 
 Fluxo de uma mensagem: o consumidor recebe o `transaction_id`, o orquestrador
 lê o registro na `outbox` e, numa transação do SGP_DB, trava o controle do
@@ -74,8 +74,10 @@ tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
 - **Erros:** mensagem fora do contrato vai direto para a DLQ; lacuna,
   outbox ainda sem o registro e falha de banco vão para o retry, até
   `MAX_TENTATIVAS_SINCRONIZACAO`.
+- **Gravação no legado:** upsert pelo `codigo_uuid`, com `id` gerado pelo
+  legado, e exclusão lógica.
 - **Novas tabelas:** o payload vai para a tabela de mesmo nome no legado,
-  coluna a coluna, sem o `codigo_uuid`. Só quando um nome difere a tabela
+  coluna a coluna, sem o `id`. Só quando um nome difere a tabela
   entra em `MAPEADORES` (`apps/integrador/services/mapeadores/__init__.py`),
   com `renomear` ou `ignorar`.
 - **Logs:** em JSON, pelo SME Sidecar SDK. O `request_id` de cada linha é o
@@ -119,6 +121,7 @@ cp .env.example .env
 | `DB_POOL_MINIMO`, `DB_POOL_MAXIMO` | Conexões mantidas e máximas no pool, por banco e por processo (padrão `1` e `4`). |
 | `DB_TIMEOUT_CONEXAO_SEGUNDOS` | Espera por uma conexão (padrão `10`). |
 | `DB_TIMEOUT_CONSULTA_SEGUNDOS` | Duração máxima de um comando SQL, com a espera por lock (padrão `30`). |
+| `MODO_GRAVACAO_LEGADO` | `simulado` (padrão) só registra em log; `real` grava nas tabelas do legado. |
 | `CELERY_BROKER_URL` | URL do RabbitMQ: `amqp://usuario:senha@host:porta/vhost`. |
 | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | Usuário do RabbitMQ de desenvolvimento. |
 | `RABBITMQ_EXCHANGE`, `RABBITMQ_ROUTING_KEY`, `RABBITMQ_QUEUE` | Exchange, routing key e fila principal; os mesmos do Microsserviço. |
@@ -183,7 +186,7 @@ docker compose up -d --build
 | `make build` | Reconstrói a imagem de desenvolvimento |
 | `make stop` | Para e remove os containers |
 | `make test` | Roda os testes |
-| `make test-postgres` | Roda os testes que precisam de PostgreSQL (concorrência e conexão) |
+| `make test-postgres` | Roda os testes que precisam de PostgreSQL (concorrência, conexão e gravação) |
 | `make lint` | Roda black, ruff e mypy |
 | `make coverage` | Roda os testes com cobertura mínima de 80% |
 | `make schema` | Valida e gera o schema OpenAPI em `schema.yml` |
@@ -193,7 +196,7 @@ docker compose up -d --build
 
 Todos rodam dentro do container de desenvolvimento. Os testes usam SQLite em
 memória e não dependem do banco nem do RabbitMQ. A exceção são os testes de
-concorrência e os de conexão, marcados com `@pytest.mark.postgres`: eles
+concorrência, conexão e gravação no legado, marcados com `@pytest.mark.postgres`: eles
 precisam do PostgreSQL, ficam de fora no `make test` e rodam com
 `make test-postgres`, que cria um banco de teste no PostgreSQL do compose.
 

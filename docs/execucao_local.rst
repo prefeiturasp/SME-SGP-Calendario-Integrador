@@ -92,7 +92,7 @@ Testes e qualidade
 Os testes usam SQLite em memória e não dependem do banco nem do RabbitMQ.
 A cobertura mínima é de 80%.
 
-Os testes de concorrência e de conexão, marcados com
+Os testes de concorrência, conexão e gravação no legado, marcados com
 ``@pytest.mark.postgres``, precisam do PostgreSQL. Eles ficam de fora no
 ``make test`` e rodam com o comando abaixo, que cria um banco de teste no PostgreSQL do
 compose:
