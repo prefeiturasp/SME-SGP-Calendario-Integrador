@@ -118,7 +118,7 @@ Bancos de dados
      - Acesso
    * - ``default``
      - ``SGP_DB`` (legado), schema ``integrador_calendario``
-     - Escrita só no schema do integrador; recebe as migrations
+     - Escrita; recebe as migrations, só no schema do integrador
    * - ``calendario``
      - ``SGP_CALENDARIO_DB``, schema ``calendario``
      - Somente leitura; nunca recebe migrations

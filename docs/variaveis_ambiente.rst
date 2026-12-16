@@ -67,9 +67,11 @@ Bancos de dados
    * - ``SGP_DB_NOME``, ``SGP_DB_USUARIO``, ``SGP_DB_SENHA``,
        ``SGP_DB_HOST``, ``SGP_DB_PORTA``
      - Conexão com o ``SGP_DB``.
-   * - ``SGP_DB_SCHEMA``
-     - Schema do integrador no ``SGP_DB`` (padrão
+   * - ``SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO``
+     - Schema da tabela ``controle_sincronizacao`` no ``SGP_DB`` (padrão
        ``integrador_calendario``).
+   * - ``SGP_DB_SCHEMA_TABELAS_LEGADO``
+     - Schema das tabelas do legado no ``SGP_DB`` (padrão ``public``).
    * - ``CALENDARIO_DB_NOME``, ``CALENDARIO_DB_USUARIO``,
        ``CALENDARIO_DB_SENHA``, ``CALENDARIO_DB_HOST``,
        ``CALENDARIO_DB_PORTA``
@@ -78,6 +80,14 @@ Bancos de dados
      - Schema das tabelas do Calendário no ``SGP_CALENDARIO_DB``, onde fica
        a ``outbox`` (padrão ``calendario``). Deve ser o mesmo usado pelo
        Microsserviço.
+   * - ``DB_POOL_MINIMO``, ``DB_POOL_MAXIMO``
+     - Conexões mantidas e máximas no pool, por banco e por processo (padrão
+       ``1`` e ``4``).
+   * - ``DB_TIMEOUT_CONEXAO_SEGUNDOS``
+     - Espera por uma conexão (padrão ``10``).
+   * - ``DB_TIMEOUT_CONSULTA_SEGUNDOS``
+     - Duração máxima de um comando SQL, com a espera por lock (padrão
+       ``30``).
 
 Sem ``SGP_DB_NOME`` ou ``CALENDARIO_DB_NOME``, o banco correspondente cai
 para SQLite em memória.

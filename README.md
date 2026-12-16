@@ -21,7 +21,7 @@ A mesma imagem roda dois processos:
 
 | Alias Django | Banco | Acesso |
 |--------------|-------|--------|
-| `default` | SGP_DB (legado), no schema `integrador_calendario` | Escrita só no schema do integrador; recebe as migrations |
+| `default` | SGP_DB (legado), no schema `integrador_calendario` | Escrita; recebe as migrations, só no schema do integrador |
 | `calendario` | SGP_CALENDARIO_DB, no schema `calendario` | Somente leitura; nunca recebe migrations |
 
 O roteador `config/routers.py` impede migrations no banco `calendario`.
@@ -112,9 +112,13 @@ cp .env.example .env
 | `DJANGO_DEBUG` | `1` para desenvolvimento, `0` para produção. |
 | `DJANGO_ALLOWED_HOSTS` | Hosts aceitos, separados por vírgula. |
 | `SGP_DB_NOME`, `SGP_DB_USUARIO`, `SGP_DB_SENHA`, `SGP_DB_HOST`, `SGP_DB_PORTA` | Conexão com o SGP_DB. |
-| `SGP_DB_SCHEMA` | Schema do integrador no SGP_DB (padrão `integrador_calendario`). |
+| `SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO` | Schema da tabela `controle_sincronizacao` no SGP_DB (padrão `integrador_calendario`). |
+| `SGP_DB_SCHEMA_TABELAS_LEGADO` | Schema das tabelas do legado no SGP_DB (padrão `public`). |
 | `CALENDARIO_DB_NOME`, `CALENDARIO_DB_USUARIO`, `CALENDARIO_DB_SENHA`, `CALENDARIO_DB_HOST`, `CALENDARIO_DB_PORTA` | Conexão com o SGP_CALENDARIO_DB. |
 | `CALENDARIO_DB_SCHEMA` | Schema das tabelas do Calendário no SGP_CALENDARIO_DB, onde fica a `outbox` (padrão `calendario`). Deve ser o mesmo usado pelo Microsserviço. |
+| `DB_POOL_MINIMO`, `DB_POOL_MAXIMO` | Conexões mantidas e máximas no pool, por banco e por processo (padrão `1` e `4`). |
+| `DB_TIMEOUT_CONEXAO_SEGUNDOS` | Espera por uma conexão (padrão `10`). |
+| `DB_TIMEOUT_CONSULTA_SEGUNDOS` | Duração máxima de um comando SQL, com a espera por lock (padrão `30`). |
 | `CELERY_BROKER_URL` | URL do RabbitMQ: `amqp://usuario:senha@host:porta/vhost`. |
 | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | Usuário do RabbitMQ de desenvolvimento. |
 | `RABBITMQ_EXCHANGE`, `RABBITMQ_ROUTING_KEY`, `RABBITMQ_QUEUE` | Exchange, routing key e fila principal; os mesmos do Microsserviço. |
@@ -179,7 +183,7 @@ docker compose up -d --build
 | `make build` | Reconstrói a imagem de desenvolvimento |
 | `make stop` | Para e remove os containers |
 | `make test` | Roda os testes |
-| `make test-postgres` | Roda os testes que precisam de PostgreSQL (concorrência) |
+| `make test-postgres` | Roda os testes que precisam de PostgreSQL (concorrência e conexão) |
 | `make lint` | Roda black, ruff e mypy |
 | `make coverage` | Roda os testes com cobertura mínima de 80% |
 | `make schema` | Valida e gera o schema OpenAPI em `schema.yml` |
@@ -188,9 +192,9 @@ docker compose up -d --build
 | `make makemigrations` | Cria migrations a partir dos models |
 
 Todos rodam dentro do container de desenvolvimento. Os testes usam SQLite em
-memória e não dependem do banco nem do RabbitMQ. A exceção é o teste de
-concorrência, marcado com `@pytest.mark.postgres`: ele precisa do
-`SELECT ... FOR UPDATE` do PostgreSQL, fica de fora no `make test` e roda com
+memória e não dependem do banco nem do RabbitMQ. A exceção são os testes de
+concorrência e os de conexão, marcados com `@pytest.mark.postgres`: eles
+precisam do PostgreSQL, ficam de fora no `make test` e rodam com
 `make test-postgres`, que cria um banco de teste no PostgreSQL do compose.
 
 ## Ambiente local

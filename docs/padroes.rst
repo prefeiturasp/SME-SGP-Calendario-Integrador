@@ -89,9 +89,11 @@ Erros e retentativas
    fila no RabbitMQ.
 
 Conexões com o banco
-   O consumidor descarta conexões quebradas antes e depois de cada
-   mensagem. Depois de uma queda do banco, a próxima mensagem abre uma
-   conexão nova, e o consumo continua sem reiniciar o worker.
+   Cada banco tem um pool de conexões. O consumidor devolve a conexão ao
+   pool antes e depois de cada mensagem, e o pool testa a conexão ao
+   entregá-la. Depois de uma queda do banco, a próxima mensagem recebe uma
+   conexão nova, e o consumo continua sem reiniciar o worker. Estourar o
+   tempo de conexão ou de consulta é falha transitória.
 
 Novas tabelas
    O payload vai para a tabela de mesmo nome no legado, coluna a coluna,
@@ -144,8 +146,9 @@ Testes
 - ``test_criterios.py`` cobre os critérios de aceite: mensagem repetida,
   mensagem antiga, mensagens fora de ordem e lacuna que não bloqueia
   outros registros.
-- O teste de concorrência é marcado com ``@pytest.mark.postgres`` e roda
-  com ``make test-postgres``, porque depende do ``SELECT ... FOR UPDATE``.
+- Os testes de concorrência e de conexão são marcados com
+  ``@pytest.mark.postgres`` e rodam com ``make test-postgres``, porque
+  dependem do PostgreSQL.
 
 Configuração
 ------------
