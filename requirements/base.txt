@@ -4,3 +4,4 @@ drf-spectacular>=0.27,<1
 gunicorn>=21.2,<23
 psycopg[binary]>=3.2,<4
 celery>=5.4,<6
+sme-sidecar-sdk @ git+https://github.com/prefeiturasp/SME-Sidecar-SDK.git@v1.0.0

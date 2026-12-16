@@ -26,10 +26,6 @@ def _ler_booleano(nome: str, padrao: str = "0") -> bool:
     return os.environ.get(nome, padrao).strip().lower() in ("1", "true")
 
 
-# Ambiente de execução (local, test). Usado só em log e em ajustes não
-# sensíveis; segredos vêm sempre de variáveis de ambiente.
-AMBIENTE = os.environ.get("AMBIENTE", "local")
-
 # Segurança. Sem DJANGO_SECRET_KEY o servidor não sobe: ver
 # config/wsgi.py.
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
@@ -146,30 +142,6 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-# Log no console, com o ambiente em cada linha.
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "padrao": {
-            "format": (
-                f"%(asctime)s %(levelname)s [{AMBIENTE}] %(name)s "
-                "%(message)s"
-            ),
-        },
-    },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "padrao",
-        },
-    },
-    "root": {
-        "handlers": ["console"],
-        "level": os.environ.get("LOG_NIVEL", "INFO"),
-    },
-}
 
 # Celery. O worker hospeda o consumidor das mensagens do Calendário;
 # este projeto não publica tasks.

@@ -2,6 +2,7 @@
 
 import pytest
 from django.conf import settings
+from sme_sidecar_sdk import runtime
 
 from config import celery_app
 from config import settings as modulo_settings
@@ -95,3 +96,11 @@ def test_app_celery_carrega_configuracao_do_django() -> None:
     assert celery_app.conf.worker_prefetch_multiplier == 1
     assert celery_app.conf.accept_content == ["json"]
     assert celery_app.conf.timezone == "America/Sao_Paulo"
+
+
+def test_sdk_sidecar_inicializa_com_o_django() -> None:
+    """O ``ready()`` do core liga os logs estruturados do SDK."""
+    estado = runtime.state()
+
+    assert estado is not None
+    assert estado.logging_enabled
