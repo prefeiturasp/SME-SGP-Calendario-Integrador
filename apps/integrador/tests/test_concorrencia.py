@@ -47,13 +47,18 @@ class LegadoLento(RepositorioLegadoSimulado):
         self.gravando = threading.Event()
         self.liberar = threading.Event()
 
-    def inserir_ou_atualizar(self, tabela: str, dados: dict[str, Any]) -> None:
+    def inserir_ou_atualizar(
+        self,
+        tabela: str,
+        dados: dict[str, Any],
+        referencias: dict[str, UUID | None],
+    ) -> None:
         """Se ``segurar`` estiver ligado, avisa e espera a liberação."""
         if self.segurar:
             self.segurar = False
             self.gravando.set()
             assert self.liberar.wait(ESPERA_MAXIMA_SEGUNDOS)
-        super().inserir_ou_atualizar(tabela, dados)
+        super().inserir_ou_atualizar(tabela, dados, referencias)
 
 
 def _em_thread(

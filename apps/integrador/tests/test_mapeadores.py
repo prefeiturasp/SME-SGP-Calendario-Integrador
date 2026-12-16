@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -81,6 +81,83 @@ def test_ignora_colunas_informadas() -> None:
     registro = _registro({"nome": "Natal"}, tabela="evento")
 
     assert mapeador.mapear(registro) == {"codigo_uuid": registro.codigo_uuid}
+
+
+def test_referencias_saem_pelo_codigo_uuid() -> None:
+    """O id do Microsserviço não vai para a linha; o uuid é separado."""
+    codigo_uuid = uuid4()
+    registro = _registro(
+        {
+            "tipo_calendario_id": 3,
+            "tipo_calendario_codigo_uuid": str(codigo_uuid),
+            "feriado_id": None,
+            "feriado_codigo_uuid": None,
+        },
+        tabela="evento",
+    )
+    mapeador = obter_mapeador("evento")
+
+    assert mapeador.mapear(registro) == {"codigo_uuid": registro.codigo_uuid}
+    assert mapeador.mapear_referencias(registro) == {
+        "tipo_calendario_id": codigo_uuid,
+        "feriado_id": None,
+    }
+
+
+def test_modalidade_dre_e_ue_sao_repassadas() -> None:
+    """Vão com o valor do payload e sem a chave ``_codigo_uuid``."""
+    payload = {
+        "modalidade_id": 1,
+        "modalidade_codigo_uuid": str(uuid4()),
+        "dre_id": 2,
+        "dre_codigo_uuid": str(uuid4()),
+        "ue_id": None,
+        "ue_codigo_uuid": None,
+    }
+    registro = _registro(payload)
+    mapeador = obter_mapeador("tipo_calendario")
+
+    assert mapeador.mapear(registro) == {
+        "modalidade": 1,
+        "dre_id": 2,
+        "ue_id": None,
+        "codigo_uuid": registro.codigo_uuid,
+    }
+    assert mapeador.mapear_referencias(registro) == {}
+
+
+def test_referencia_renomeada() -> None:
+    """A reabertura do bimestre tem outro nome no legado."""
+    codigo_uuid = UUID("7d4a5e0c-1b2c-4d3e-9f80-112233445566")
+    registro = _registro(
+        {
+            "reabertura_id": 5,
+            "reabertura_codigo_uuid": str(codigo_uuid),
+            "bimestre": 1,
+        },
+        tabela="fechamento_reabertura_bimestre",
+    )
+    mapeador = obter_mapeador("fechamento_reabertura_bimestre")
+
+    assert mapeador.mapear(registro) == {
+        "bimestre": 1,
+        "codigo_uuid": registro.codigo_uuid,
+    }
+    assert mapeador.mapear_referencias(registro) == {
+        "fechamento_reabertura_id": codigo_uuid
+    }
+
+
+@pytest.mark.parametrize("valor", [None, "abc"])
+def test_referencia_invalida(valor: str | None) -> None:
+    """Sem um uuid válido, a chave não pode ser traduzida."""
+    registro = _registro(
+        {"tipo_calendario_id": 3, "tipo_calendario_codigo_uuid": valor},
+        tabela="evento",
+    )
+
+    with pytest.raises(MensagemInvalidaError, match="tipo_calendario_id"):
+        obter_mapeador("evento").mapear_referencias(registro)
 
 
 def test_auditoria_da_exclusao() -> None:

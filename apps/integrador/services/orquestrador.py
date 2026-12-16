@@ -70,6 +70,8 @@ class OrquestradorSincronizacao:
                 contrato. Erro permanente.
             OutboxNaoEncontradaError: Se o ``transaction_id`` não estiver
                 na outbox. Erro transitório.
+            ReferenciaNaoEncontradaError: Se o registro apontado por uma
+                chave estrangeira não estiver no legado. Erro transitório.
             RegistroLegadoNaoEncontradoError: Se o registro a excluir não
                 existir no legado. Erro transitório.
             LacunaSequenciaError: Se faltar sequência anterior do mesmo
@@ -122,14 +124,16 @@ class OrquestradorSincronizacao:
                 return Decisao.DESCARTAR
 
             if registro.acao is Acao.EXCLUIR:
-                self.repositorio_legado.excluir_logicamente(
+                self.repositorio_legado.excluir(
                     mapeador.tabela_legado,
                     registro.codigo_uuid,
                     mapeador.mapear_auditoria(registro),
                 )
             else:
                 self.repositorio_legado.inserir_ou_atualizar(
-                    mapeador.tabela_legado, mapeador.mapear(registro)
+                    mapeador.tabela_legado,
+                    mapeador.mapear(registro),
+                    mapeador.mapear_referencias(registro),
                 )
             self.repositorio_controle.registrar(
                 registro.tabela,

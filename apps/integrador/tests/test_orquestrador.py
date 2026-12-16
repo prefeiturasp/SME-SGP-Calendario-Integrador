@@ -26,7 +26,12 @@ pytestmark = pytest.mark.django_db
 class LegadoIndisponivel(RepositorioLegadoSimulado):
     """Legado que falha como um banco fora do ar."""
 
-    def inserir_ou_atualizar(self, tabela: str, dados: dict[str, Any]) -> None:
+    def inserir_ou_atualizar(
+        self,
+        tabela: str,
+        dados: dict[str, Any],
+        referencias: dict[str, UUID | None],
+    ) -> None:
         """Simula a queda do SGP_DB."""
         raise OperationalError("SGP_DB indisponível")
 
@@ -84,19 +89,19 @@ def test_aplica_primeira_sequencia(
     )
 
 
-def test_excluir_faz_exclusao_logica(
+def test_excluir(
     orquestrador: OrquestradorSincronizacao,
     outbox: OutboxEmMemoria,
     legado: RepositorioLegadoSimulado,
 ) -> None:
-    """A ação EXCLUIR vira exclusão lógica no legado."""
+    """A ação EXCLUIR vira exclusão no legado."""
     transaction_id = outbox.adicionar(acao="EXCLUIR")
 
     orquestrador.processar(_corpo(transaction_id))
 
     assert list(legado.gravacoes) == [
         {
-            "operacao": "excluir_logicamente",
+            "operacao": "excluir",
             "tabela": "tipo_calendario",
             "codigo_uuid": CODIGO_UUID,
             "auditoria": {

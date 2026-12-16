@@ -21,6 +21,54 @@ OBTER_OUTBOX_POR_TRANSACTION_ID = (
     "FROM outbox WHERE transaction_id = %s"
 )
 
+OBTER_ESTRUTURA_TABELA = """
+SELECT coluna.attname, apontada.relname
+FROM pg_catalog.pg_class tabela
+JOIN pg_catalog.pg_namespace esquema ON esquema.oid = tabela.relnamespace
+JOIN pg_catalog.pg_attribute coluna
+    ON coluna.attrelid = tabela.oid
+    AND coluna.attnum > 0
+    AND NOT coluna.attisdropped
+LEFT JOIN pg_catalog.pg_constraint fk
+    ON fk.conrelid = tabela.oid
+    AND fk.contype = 'f'
+    AND fk.conkey = ARRAY[coluna.attnum]
+LEFT JOIN pg_catalog.pg_class apontada ON apontada.oid = fk.confrelid
+WHERE esquema.nspname = %s
+    AND tabela.relname = %s
+    AND tabela.relkind IN ('r', 'p')
+"""
+
+
+def montar_busca_id(schema: str, tabela: str) -> sql.Composed:
+    """Monta a busca do id do legado pelo ``codigo_uuid``.
+
+    Args:
+        schema: Schema das tabelas do legado.
+        tabela: Tabela do legado.
+
+    Returns:
+        Comando com o ``codigo_uuid`` como parâmetro.
+    """
+    return sql.SQL("SELECT id FROM {} WHERE codigo_uuid = %s").format(
+        sql.Identifier(schema, tabela)
+    )
+
+
+def montar_exclusao_fisica(schema: str, tabela: str) -> sql.Composed:
+    """Monta a exclusão física de uma linha do legado.
+
+    Args:
+        schema: Schema das tabelas do legado.
+        tabela: Tabela do legado.
+
+    Returns:
+        Comando com o ``codigo_uuid`` como parâmetro.
+    """
+    return sql.SQL("DELETE FROM {} WHERE codigo_uuid = %s").format(
+        sql.Identifier(schema, tabela)
+    )
+
 
 def montar_upsert(
     schema: str, tabela: str, colunas: Sequence[str]

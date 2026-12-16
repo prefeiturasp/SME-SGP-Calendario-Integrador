@@ -85,9 +85,14 @@ class ControleComFalha(RepositorioControleSincronizacao):
 class LegadoQueCai(RepositorioLegadoReal):
     """Legado cuja conexão cai logo depois da gravação."""
 
-    def inserir_ou_atualizar(self, tabela: str, dados: dict[str, Any]) -> None:
+    def inserir_ou_atualizar(
+        self,
+        tabela: str,
+        dados: dict[str, Any],
+        referencias: dict[str, UUID | None],
+    ) -> None:
         """Grava e derruba a própria conexão antes do commit."""
-        super().inserir_ou_atualizar(tabela, dados)
+        super().inserir_ou_atualizar(tabela, dados, referencias)
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_terminate_backend(pg_backend_pid())")
 

@@ -1,0 +1,297 @@
+"""Chaves estrangeiras e diferenças de estrutura na gravação real.
+
+Só roda no PostgreSQL (``make test-postgres``).
+"""
+
+from collections.abc import Iterator
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from django.conf import settings
+from django.db import connection
+
+from apps.integrador.constants import Decisao
+from apps.integrador.domain.excecoes import (
+    EstruturaLegadoError,
+    ReferenciaNaoEncontradaError,
+)
+from apps.integrador.persistence.models import ControleSincronizacao
+from apps.integrador.persistence.repositorio_legado import (
+    RepositorioLegadoReal,
+)
+from apps.integrador.services.orquestrador import OrquestradorSincronizacao
+from apps.integrador.tests.dados import CODIGO_UUID, OutboxEmMemoria
+
+pytestmark = [
+    pytest.mark.postgres,
+    pytest.mark.django_db(transaction=True),
+    pytest.mark.skipif(
+        "postgresql" not in settings.DATABASES["default"]["ENGINE"],
+        reason="Precisa de PostgreSQL: rode com make test-postgres.",
+    ),
+]
+
+UUID_CALENDARIO = uuid4()
+UUID_TIPO_EVENTO = uuid4()
+UUID_REABERTURA = uuid4()
+ID_CALENDARIO = 700
+ID_TIPO_EVENTO = 800
+ID_REABERTURA = 900
+
+ID = "id int8 GENERATED ALWAYS AS IDENTITY (START WITH {}) PRIMARY KEY"
+COLUNA_UUID = "codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE"
+
+CRIAR_TABELAS = f"""
+CREATE TABLE public.tipo_calendario (
+    {ID.format(ID_CALENDARIO)}, {COLUNA_UUID}
+);
+CREATE TABLE public.evento_tipo (
+    {ID.format(ID_TIPO_EVENTO)}, {COLUNA_UUID}
+);
+CREATE TABLE public.evento (
+    {ID.format(1)},
+    nome varchar(200) NOT NULL,
+    tipo_calendario_id int8 NOT NULL REFERENCES public.tipo_calendario (id),
+    tipo_evento_id int8 NOT NULL,
+    evento_pai_id int8 NULL REFERENCES public.evento (id),
+    dre_id varchar(15) NULL,
+    excluido boolean NOT NULL DEFAULT false,
+    {COLUNA_UUID}
+);
+CREATE TABLE public.fechamento_reabertura (
+    {ID.format(ID_REABERTURA)}, {COLUNA_UUID}
+);
+CREATE TABLE public.fechamento_reabertura_bimestre (
+    {ID.format(1)},
+    fechamento_reabertura_id int8 NOT NULL
+        REFERENCES public.fechamento_reabertura (id),
+    bimestre int NOT NULL,
+    {COLUNA_UUID}
+);
+"""
+
+REMOVER_TABELAS = """
+DROP TABLE public.fechamento_reabertura_bimestre,
+    public.fechamento_reabertura, public.evento, public.evento_tipo,
+    public.tipo_calendario
+"""
+
+PAYLOAD_EVENTO: dict[str, Any] = {
+    "id": 10,
+    "nome": "Natal",
+    "tipo_calendario_id": 3,
+    "tipo_calendario_codigo_uuid": str(UUID_CALENDARIO),
+    "tipo_evento_id": 4,
+    "tipo_evento_codigo_uuid": str(UUID_TIPO_EVENTO),
+    "evento_pai_id": None,
+    "evento_pai_codigo_uuid": None,
+    "dre_id": "108600",
+    "excluido": False,
+    "codigo_uuid": str(CODIGO_UUID),
+}
+
+PAYLOAD_BIMESTRE: dict[str, Any] = {
+    "id": 10,
+    "reabertura_id": 5,
+    "reabertura_codigo_uuid": str(UUID_REABERTURA),
+    "bimestre": 2,
+    "excluido": False,
+    "alterado_por": None,
+    "codigo_uuid": str(CODIGO_UUID),
+}
+
+
+@pytest.fixture(autouse=True)
+def tabelas_legado() -> Iterator[None]:
+    """Cria as tabelas e os registros apontados, menos o calendário."""
+    with connection.cursor() as cursor:
+        cursor.execute(CRIAR_TABELAS)
+        _incluir("evento_tipo", UUID_TIPO_EVENTO)
+        _incluir("fechamento_reabertura", UUID_REABERTURA)
+    yield
+    with connection.cursor() as cursor:
+        cursor.execute(REMOVER_TABELAS)
+
+
+@pytest.fixture
+def outbox() -> OutboxEmMemoria:
+    """Outbox em memória."""
+    return OutboxEmMemoria()
+
+
+@pytest.fixture
+def orquestrador(outbox: OutboxEmMemoria) -> OrquestradorSincronizacao:
+    """Orquestrador com gravação real."""
+    return OrquestradorSincronizacao(
+        repositorio_outbox=outbox, repositorio_legado=RepositorioLegadoReal()
+    )
+
+
+def _incluir(tabela: str, codigo_uuid: UUID) -> None:
+    """Inclui um registro que só tem id e ``codigo_uuid``."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO public.{tabela} (codigo_uuid) VALUES (%s)",
+            [codigo_uuid],
+        )
+
+
+def _linhas(tabela: str, colunas: str) -> list[tuple[Any, ...]]:
+    """Lê as colunas informadas de uma tabela."""
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT {colunas} FROM public.{tabela}")
+        return list(cursor.fetchall())
+
+
+def _corpo(transaction_id: UUID) -> dict[str, str]:
+    """Corpo da mensagem publicada pelo Microsserviço."""
+    return {"transaction_id": str(transaction_id)}
+
+
+def test_grava_as_chaves_com_o_id_do_legado(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """Com ou sem constraint; a nula fica nula e a DRE é repassada."""
+    _incluir("tipo_calendario", UUID_CALENDARIO)
+
+    orquestrador.processar(
+        _corpo(outbox.adicionar(tabela="evento", payload=PAYLOAD_EVENTO))
+    )
+
+    assert _linhas(
+        "evento", "tipo_calendario_id, tipo_evento_id, evento_pai_id, dre_id"
+    ) == [(ID_CALENDARIO, ID_TIPO_EVENTO, None, "108600")]
+
+
+def test_referencia_ausente_e_aplicada_depois(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """Espera o calendário chegar ao legado, sem avançar o controle."""
+    corpo = _corpo(outbox.adicionar(tabela="evento", payload=PAYLOAD_EVENTO))
+
+    with pytest.raises(ReferenciaNaoEncontradaError):
+        orquestrador.processar(corpo)
+    assert not ControleSincronizacao.objects.exists()
+
+    _incluir("tipo_calendario", UUID_CALENDARIO)
+    assert orquestrador.processar(corpo) is Decisao.APLICAR
+    assert len(_linhas("evento", "id")) == 1
+
+
+@pytest.mark.parametrize("campo", ["tipo_calendario", "tipo_evento"])
+def test_chave_sem_codigo_uuid_e_recusada(
+    orquestrador: OrquestradorSincronizacao,
+    outbox: OutboxEmMemoria,
+    campo: str,
+) -> None:
+    """O id do Microsserviço nunca é gravado como se fosse do legado."""
+    _incluir("tipo_calendario", UUID_CALENDARIO)
+    payload = dict(PAYLOAD_EVENTO)
+    del payload[f"{campo}_codigo_uuid"]
+
+    with pytest.raises(EstruturaLegadoError, match=f"{campo}_id"):
+        orquestrador.processar(
+            _corpo(outbox.adicionar(tabela="evento", payload=payload))
+        )
+
+    assert _linhas("evento", "id") == []
+
+
+def test_referencia_para_tabela_desconhecida(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """Sem saber a tabela apontada, não há como traduzir."""
+    payload = {"bimestre_id": 1, "bimestre_codigo_uuid": str(uuid4())}
+    with connection.cursor() as cursor:
+        cursor.execute("ALTER TABLE public.evento ADD bimestre_id int8")
+
+    with pytest.raises(EstruturaLegadoError, match="desconhecida"):
+        orquestrador.processar(
+            _corpo(outbox.adicionar(tabela="evento", payload=payload))
+        )
+
+
+@pytest.mark.parametrize("acao", ["INSERIR", "ALTERAR", "EXCLUIR"])
+def test_tabela_inexistente(
+    orquestrador: OrquestradorSincronizacao,
+    outbox: OutboxEmMemoria,
+    acao: str,
+) -> None:
+    """É erro permanente: a mensagem vai para a DLQ."""
+    with pytest.raises(EstruturaLegadoError, match="não existe"):
+        orquestrador.processar(
+            _corpo(
+                outbox.adicionar(
+                    tabela="tabela_nova", acao=acao, payload={"nome": "a"}
+                )
+            )
+        )
+
+    assert not ControleSincronizacao.objects.exists()
+
+
+def test_coluna_inexistente(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """Coluna de negócio sem destino não é descartada em silêncio."""
+    with pytest.raises(EstruturaLegadoError, match="cor"):
+        orquestrador.processar(
+            _corpo(outbox.adicionar(tabela="evento", payload={"cor": "azul"}))
+        )
+
+
+def test_tabela_sem_excluido_apaga_a_linha(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """Inclui sem as colunas que o legado não tem e apaga só a linha."""
+    outra_linha = {
+        **PAYLOAD_BIMESTRE,
+        "bimestre": 3,
+        "codigo_uuid": str(uuid4()),
+    }
+    tabela = "fechamento_reabertura_bimestre"
+    orquestrador.processar(
+        _corpo(outbox.adicionar(tabela=tabela, payload=PAYLOAD_BIMESTRE))
+    )
+    orquestrador.processar(
+        _corpo(
+            outbox.adicionar(
+                tabela=tabela,
+                registro_id=11,
+                codigo_uuid=UUID(outra_linha["codigo_uuid"]),
+                payload=outra_linha,
+            )
+        )
+    )
+    assert _linhas(tabela, "fechamento_reabertura_id, bimestre") == [
+        (ID_REABERTURA, 2),
+        (ID_REABERTURA, 3),
+    ]
+
+    orquestrador.processar(
+        _corpo(
+            outbox.adicionar(
+                tabela=tabela,
+                acao="EXCLUIR",
+                sequencia=2,
+                payload={**PAYLOAD_BIMESTRE, "excluido": True},
+            )
+        )
+    )
+
+    assert _linhas(tabela, "bimestre") == [(3,)]
+
+
+def test_linha_ja_apagada_pelo_legado(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """A exclusão física conta como aplicada."""
+    transaction_id = outbox.adicionar(
+        tabela="fechamento_reabertura_bimestre",
+        acao="EXCLUIR",
+        payload=PAYLOAD_BIMESTRE,
+    )
+
+    assert orquestrador.processar(_corpo(transaction_id)) is Decisao.APLICAR
+    assert ControleSincronizacao.objects.get().ultima_sequencia == 1

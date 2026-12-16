@@ -28,6 +28,7 @@ def test_inserir_ou_atualizar_registra_gravacao(
         repositorio.inserir_ou_atualizar(
             "tipo_calendario",
             {"codigo_uuid": CODIGO_UUID, "nome": "Calendário 2027"},
+            {},
         )
 
     assert list(repositorio.gravacoes) == [
@@ -35,6 +36,7 @@ def test_inserir_ou_atualizar_registra_gravacao(
             "operacao": "inserir_ou_atualizar",
             "tabela": "tipo_calendario",
             "dados": {"codigo_uuid": CODIGO_UUID, "nome": "Calendário 2027"},
+            "referencias": {},
         }
     ]
     assert f"tipo_calendario, codigo_uuid {CODIGO_UUID}" in caplog.text
@@ -45,13 +47,13 @@ def test_excluir_logicamente_registra_gravacao() -> None:
     """Guarda a exclusão lógica."""
     repositorio = RepositorioLegadoSimulado()
 
-    repositorio.excluir_logicamente(
+    repositorio.excluir(
         "tipo_calendario", CODIGO_UUID, {"alterado_por": "Maria"}
     )
 
     assert list(repositorio.gravacoes) == [
         {
-            "operacao": "excluir_logicamente",
+            "operacao": "excluir",
             "tabela": "tipo_calendario",
             "codigo_uuid": CODIGO_UUID,
             "auditoria": {"alterado_por": "Maria"},
@@ -64,7 +66,7 @@ def test_gravacoes_tem_limite() -> None:
     repositorio = RepositorioLegadoSimulado()
 
     for numero in range(repositorio.LIMITE_GRAVACOES + 5):
-        repositorio.inserir_ou_atualizar("evento", {"numero": numero})
+        repositorio.inserir_ou_atualizar("evento", {"numero": numero}, {})
 
     assert len(repositorio.gravacoes) == repositorio.LIMITE_GRAVACOES
     assert repositorio.gravacoes[0]["dados"] == {"numero": 5}
