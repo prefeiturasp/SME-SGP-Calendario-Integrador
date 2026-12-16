@@ -82,6 +82,12 @@ class OrquestradorSincronizacao:
                 f"transaction_id {mensagem.transaction_id} fora da outbox."
             )
         registro = RegistroOutbox.de_dict(dados)
+        logger.info(
+            "Outbox lida: %s %s, sequência %s.",
+            registro.tabela,
+            registro.registro_id,
+            registro.sequencia,
+        )
         mapeador = obter_mapeador(registro.tabela)
 
         with transaction.atomic(using="default"):
