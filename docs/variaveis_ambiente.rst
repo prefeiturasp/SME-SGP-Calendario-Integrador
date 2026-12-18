@@ -64,18 +64,16 @@ Bancos de dados
 
    * - Variável
      - Descrição
-   * - ``SGP_DB_NOME``, ``SGP_DB_USUARIO``, ``SGP_DB_SENHA``,
-       ``SGP_DB_HOST``, ``SGP_DB_PORTA``
-     - Conexão com o ``SGP_DB``.
+   * - ``URL_BANCO_SGP_DB``
+     - Conexão com o ``SGP_DB``, no formato
+       ``postgresql://usuario:senha@host:porta/nome_banco``.
    * - ``SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO``
      - Schema da tabela ``controle_sincronizacao`` no ``SGP_DB`` (padrão
        ``integrador_calendario``).
    * - ``SGP_DB_SCHEMA_TABELAS_LEGADO``
      - Schema das tabelas do legado no ``SGP_DB`` (padrão ``public``).
-   * - ``CALENDARIO_DB_NOME``, ``CALENDARIO_DB_USUARIO``,
-       ``CALENDARIO_DB_SENHA``, ``CALENDARIO_DB_HOST``,
-       ``CALENDARIO_DB_PORTA``
-     - Conexão com o ``SGP_CALENDARIO_DB``.
+   * - ``URL_BANCO_CALENDARIO``
+     - Conexão com o ``SGP_CALENDARIO_DB``, no mesmo formato.
    * - ``CALENDARIO_DB_SCHEMA``
      - Schema das tabelas do Calendário no ``SGP_CALENDARIO_DB``, onde fica
        a ``outbox`` (padrão ``calendario``). Deve ser o mesmo usado pelo
@@ -92,8 +90,9 @@ Bancos de dados
      - ``simulado`` (padrão) só registra em log; ``real`` grava nas tabelas
        do legado.
 
-Sem ``SGP_DB_NOME`` ou ``CALENDARIO_DB_NOME``, o banco correspondente cai
-para SQLite em memória.
+Caracteres especiais no usuário ou na senha vão codificados na URL (``@``
+vira ``%40``). Sem ``URL_BANCO_SGP_DB`` ou ``URL_BANCO_CALENDARIO``, o
+banco correspondente cai para SQLite em memória.
 
 Mensageria
 ----------
@@ -133,6 +132,10 @@ Desenvolvimento
 
    * - Variável
      - Descrição
+   * - ``POSTGRES_DB``, ``POSTGRES_DB_CALENDARIO``,
+       ``POSTGRES_USER``, ``POSTGRES_PASSWORD``
+     - Bancos, usuário e senha do PostgreSQL do
+       ``docker-compose-dev.yml``.
    * - ``PORT_WEB``
      - Porta do ``web`` no host.
    * - ``PORT_DEBUGPY``
