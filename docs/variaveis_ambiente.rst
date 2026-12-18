@@ -22,16 +22,39 @@ Aplicação
 
    * - Variável
      - Descrição
-   * - ``AMBIENTE``
-     - ``local`` ou ``test``. Aparece em cada linha de log.
-   * - ``LOG_NIVEL``
-     - Nível do log (``INFO``, ``DEBUG``, ...).
    * - ``DJANGO_SECRET_KEY``
      - Chave secreta do Django. Sem ela, o servidor não sobe.
    * - ``DJANGO_DEBUG``
      - ``1`` para desenvolvimento, ``0`` para produção.
    * - ``DJANGO_ALLOWED_HOSTS``
      - Hosts aceitos, separados por vírgula.
+
+Logs e tracing
+--------------
+
+Lidas pelo SME Sidecar SDK.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Variável
+     - Descrição
+   * - ``SME_SERVICE_NAME``, ``SME_SERVICE_VERSION``, ``SME_ENVIRONMENT``
+     - Nome, versão e ambiente do serviço nos logs e traces.
+   * - ``SME_LOG_LEVEL``
+     - Nível do log (``INFO``, ``DEBUG``, ...). Sem ela, o SDK usa
+       ``ERROR`` e os logs da sincronização não aparecem.
+   * - ``SME_LOG_FORMAT``
+     - ``json`` (padrão) ou ``console``.
+   * - ``SME_OTEL_ENABLED``
+     - ``true`` liga o tracing (padrão ``false``).
+   * - ``SME_OTEL_EXPORTER_OTLP_ENDPOINT``,
+       ``SME_OTEL_EXPORTER_OTLP_HEADERS``,
+       ``SME_OTEL_EXPORTER_OTLP_INSECURE``
+     - Collector OTLP, autenticação e uso sem TLS. Fora do ambiente local,
+       use ``false`` na última.
+   * - ``SME_BROKER_URL``, ``SME_LOG_QUEUE``
+     - Broker e fila de logs. Sem a fila, os logs saem só no console.
 
 Bancos de dados
 ---------------
@@ -41,23 +64,35 @@ Bancos de dados
 
    * - Variável
      - Descrição
-   * - ``SGP_DB_NOME``, ``SGP_DB_USUARIO``, ``SGP_DB_SENHA``,
-       ``SGP_DB_HOST``, ``SGP_DB_PORTA``
-     - Conexão com o ``SGP_DB``.
-   * - ``SGP_DB_SCHEMA``
-     - Schema do integrador no ``SGP_DB`` (padrão
+   * - ``URL_BANCO_SGP_DB``
+     - Conexão com o ``SGP_DB``, no formato
+       ``postgresql://usuario:senha@host:porta/nome_banco``.
+   * - ``SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO``
+     - Schema da tabela ``controle_sincronizacao`` no ``SGP_DB`` (padrão
        ``integrador_calendario``).
-   * - ``CALENDARIO_DB_NOME``, ``CALENDARIO_DB_USUARIO``,
-       ``CALENDARIO_DB_SENHA``, ``CALENDARIO_DB_HOST``,
-       ``CALENDARIO_DB_PORTA``
-     - Conexão com o ``SGP_CALENDARIO_DB``.
+   * - ``SGP_DB_SCHEMA_TABELAS_LEGADO``
+     - Schema das tabelas do legado no ``SGP_DB`` (padrão ``public``).
+   * - ``URL_BANCO_CALENDARIO``
+     - Conexão com o ``SGP_CALENDARIO_DB``, no mesmo formato.
    * - ``CALENDARIO_DB_SCHEMA``
      - Schema das tabelas do Calendário no ``SGP_CALENDARIO_DB``, onde fica
        a ``outbox`` (padrão ``calendario``). Deve ser o mesmo usado pelo
        Microsserviço.
+   * - ``DB_POOL_MINIMO``, ``DB_POOL_MAXIMO``
+     - Conexões mantidas e máximas no pool, por banco e por processo (padrão
+       ``1`` e ``4``).
+   * - ``DB_TIMEOUT_CONEXAO_SEGUNDOS``
+     - Espera por uma conexão (padrão ``10``).
+   * - ``DB_TIMEOUT_CONSULTA_SEGUNDOS``
+     - Duração máxima de um comando SQL, com a espera por lock (padrão
+       ``30``).
+   * - ``MODO_GRAVACAO_LEGADO``
+     - ``simulado`` (padrão) só registra em log; ``real`` grava nas tabelas
+       do legado.
 
-Sem ``SGP_DB_NOME`` ou ``CALENDARIO_DB_NOME``, o banco correspondente cai
-para SQLite em memória.
+Caracteres especiais no usuário ou na senha vão codificados na URL (``@``
+vira ``%40``). Sem ``URL_BANCO_SGP_DB`` ou ``URL_BANCO_CALENDARIO``, o
+banco correspondente cai para SQLite em memória.
 
 Mensageria
 ----------
@@ -97,6 +132,10 @@ Desenvolvimento
 
    * - Variável
      - Descrição
+   * - ``POSTGRES_DB``, ``POSTGRES_DB_CALENDARIO``,
+       ``POSTGRES_USER``, ``POSTGRES_PASSWORD``
+     - Bancos, usuário e senha do PostgreSQL do
+       ``docker-compose-dev.yml``.
    * - ``PORT_WEB``
      - Porta do ``web`` no host.
    * - ``PORT_DEBUGPY``

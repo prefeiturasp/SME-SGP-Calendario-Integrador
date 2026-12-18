@@ -6,6 +6,10 @@ MAPEADORES: dict[str, MapeadorLegado] = {
     "tipo_calendario": MapeadorLegado(
         "tipo_calendario", renomear={"modalidade_id": "modalidade"}
     ),
+    "fechamento_reabertura_bimestre": MapeadorLegado(
+        "fechamento_reabertura_bimestre",
+        renomear={"reabertura_id": "fechamento_reabertura_id"},
+    ),
 }
 
 

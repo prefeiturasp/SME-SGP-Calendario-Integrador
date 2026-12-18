@@ -10,8 +10,12 @@ from kombu import Consumer, Producer
 from kombu.common import maybe_declare  # type: ignore[import-not-found]
 from kombu.message import Message
 from kombu.transport.base import StdChannel
+from sme_sidecar_sdk import correlation_context
+from sme_sidecar_sdk.observability.tracing import get_tracer
 
 from apps.integrador.consumers.topologia import Topologia, criar_topologia
+from apps.integrador.domain.events import MensagemSincronizacao
+from apps.integrador.domain.excecoes import MensagemInvalidaError
 from apps.integrador.services.orquestrador import OrquestradorSincronizacao
 from apps.integrador.services.retentativas import (
     CABECALHO_TENTATIVAS,
@@ -20,6 +24,22 @@ from apps.integrador.services.retentativas import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def obter_id_correlacao(corpo: Any) -> str | None:
+    """Lê do corpo o ``transaction_id``, usado como id de correlação.
+
+    Args:
+        corpo: Corpo JSON já decodificado.
+
+    Returns:
+        O ``transaction_id``, ou ``None`` se o corpo for inválido; nesse
+        caso, o SDK gera um id só para agrupar os logs da mensagem.
+    """
+    try:
+        return str(MensagemSincronizacao.de_corpo(corpo).transaction_id)
+    except MensagemInvalidaError:
+        return None
 
 
 class ProcessadorMensagens:
@@ -60,19 +80,26 @@ class ProcessadorMensagens:
         original recebe ack; em falha permanente ou tentativas esgotadas,
         recebe ``reject`` e o RabbitMQ a leva para a DLQ.
 
+        Todos os logs do processamento saem com o ``transaction_id`` como
+        id de correlação.
+
         Args:
             corpo: Corpo JSON já decodificado.
             mensagem: Mensagem AMQP recebida.
         """
-        close_old_connections()
-        try:
-            self.orquestrador.processar(corpo)
-        except Exception as erro:
-            self._tratar_falha(corpo, mensagem, erro)
-        else:
-            mensagem.ack()
-        finally:
+        with (
+            correlation_context(correlation_id=obter_id_correlacao(corpo)),
+            get_tracer(__name__).start_as_current_span("processar_mensagem"),
+        ):
             close_old_connections()
+            try:
+                self.orquestrador.processar(corpo)
+            except Exception as erro:
+                self._tratar_falha(corpo, mensagem, erro)
+            else:
+                mensagem.ack()
+            finally:
+                close_old_connections()
 
     def rejeitar_invalida(self, mensagem: Message, erro: Exception) -> None:
         """Manda para a DLQ a mensagem que nem pôde ser decodificada.

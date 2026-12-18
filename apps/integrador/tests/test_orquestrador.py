@@ -18,7 +18,7 @@ from apps.integrador.persistence.repositorio_legado import (
     RepositorioLegadoSimulado,
 )
 from apps.integrador.services.orquestrador import OrquestradorSincronizacao
-from apps.integrador.tests.dados import OutboxEmMemoria
+from apps.integrador.tests.dados import CODIGO_UUID, OutboxEmMemoria
 
 pytestmark = pytest.mark.django_db
 
@@ -26,7 +26,12 @@ pytestmark = pytest.mark.django_db
 class LegadoIndisponivel(RepositorioLegadoSimulado):
     """Legado que falha como um banco fora do ar."""
 
-    def inserir_ou_atualizar(self, tabela: str, dados: dict[str, Any]) -> None:
+    def inserir_ou_atualizar(
+        self,
+        tabela: str,
+        dados: dict[str, Any],
+        referencias: dict[str, UUID | None],
+    ) -> None:
         """Simula a queda do SGP_DB."""
         raise OperationalError("SGP_DB indisponível")
 
@@ -84,21 +89,26 @@ def test_aplica_primeira_sequencia(
     )
 
 
-def test_excluir_faz_exclusao_logica(
+def test_excluir(
     orquestrador: OrquestradorSincronizacao,
     outbox: OutboxEmMemoria,
     legado: RepositorioLegadoSimulado,
 ) -> None:
-    """A ação EXCLUIR vira exclusão lógica no legado."""
+    """A ação EXCLUIR vira exclusão no legado."""
     transaction_id = outbox.adicionar(acao="EXCLUIR")
 
     orquestrador.processar(_corpo(transaction_id))
 
     assert list(legado.gravacoes) == [
         {
-            "operacao": "excluir_logicamente",
+            "operacao": "excluir",
             "tabela": "tipo_calendario",
-            "id_registro": 10,
+            "codigo_uuid": CODIGO_UUID,
+            "auditoria": {
+                "alterado_em": None,
+                "alterado_por": None,
+                "alterado_rf": None,
+            },
         }
     ]
 
@@ -160,7 +170,10 @@ def test_tabela_sem_ajuste(
 
     assert orquestrador.processar(_corpo(transaction_id)) is Decisao.APLICAR
     assert legado.gravacoes[-1]["tabela"] == "feriado_calendario"
-    assert legado.gravacoes[-1]["dados"] == {"id": 10, "nome": "Natal"}
+    assert legado.gravacoes[-1]["dados"] == {
+        "nome": "Natal",
+        "codigo_uuid": CODIGO_UUID,
+    }
 
 
 def test_codigo_uuid_divergente(

@@ -53,8 +53,9 @@ class RegistroOutbox:
     Attributes:
         transaction_id: Identificador do registro na outbox.
         tabela: Tabela do legado alterada.
-        registro_id: Chave do registro no legado.
-        codigo_uuid: Identidade do registro no legado.
+        registro_id: Chave do registro no Microsserviço. O legado gera a
+            própria chave.
+        codigo_uuid: Identidade do registro nos dois bancos.
         acao: Ação a aplicar no legado.
         sequencia: Ordem da alteração dentro do registro.
         versao_payload: Versão do formato do payload.

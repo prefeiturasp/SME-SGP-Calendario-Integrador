@@ -21,7 +21,7 @@ A mesma imagem roda dois processos:
 
 | Alias Django | Banco | Acesso |
 |--------------|-------|--------|
-| `default` | SGP_DB (legado), no schema `integrador_calendario` | Escrita só no schema do integrador; recebe as migrations |
+| `default` | SGP_DB (legado), no schema `integrador_calendario` | Escrita; recebe as migrations, só no schema do integrador |
 | `calendario` | SGP_CALENDARIO_DB, no schema `calendario` | Somente leitura; nunca recebe migrations |
 
 O roteador `config/routers.py` impede migrations no banco `calendario`.
@@ -51,7 +51,7 @@ Componentes do C3 do worker de sincronização (Portal de Arquitetura):
 | SynchOrchestrator | `apps/integrador/services/orquestrador.py` |
 | LegacyMapper | `apps/integrador/services/mapeadores/` |
 | RetryManager | `apps/integrador/services/retentativas.py` |
-| LegacyRepository | `apps/integrador/persistence/repositorio_legado.py` (gravação simulada nesta versão) |
+| LegacyRepository | `apps/integrador/persistence/repositorio_legado.py` |
 
 Fluxo de uma mensagem: o consumidor recebe o `transaction_id`, o orquestrador
 lê o registro na `outbox` e, numa transação do SGP_DB, trava o controle do
@@ -71,15 +71,22 @@ tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
 - **Ordem:** próxima sequência é aplicada, a repetida ou antiga é
   descartada e a adiantada vai para o retry, sem bloquear outros registros.
   `SELECT ... FOR UPDATE` serializa réplicas com o mesmo registro.
-- **Erros:** mensagem fora do contrato vai direto para a DLQ; lacuna,
-  outbox ainda sem o registro e falha de banco vão para o retry, até
-  `MAX_TENTATIVAS_SINCRONIZACAO`.
+- **Erros:** mensagem fora do contrato e tabela ou coluna inexistente no
+  legado vão direto para a DLQ; lacuna, outbox ainda sem o registro,
+  registro apontado ainda fora do legado e falha de banco vão para o retry,
+  até `MAX_TENTATIVAS_SINCRONIZACAO`.
+- **Gravação no legado:** upsert pelo `codigo_uuid`, com `id` gerado pelo
+  legado, e exclusão lógica. Tabela sem a coluna `excluido` tem a linha
+  apagada.
+- **Chaves estrangeiras:** gravadas com o id do legado, achado pelo
+  `<campo>_codigo_uuid` do payload. Modalidade, DRE e UE são repassadas.
 - **Novas tabelas:** o payload vai para a tabela de mesmo nome no legado,
-  coluna a coluna, sem o `codigo_uuid`. Só quando um nome difere a tabela
+  coluna a coluna, sem o `id`. Só quando um nome difere a tabela
   entra em `MAPEADORES` (`apps/integrador/services/mapeadores/__init__.py`),
   com `renomear` ou `ignorar`.
-- **Logs:** em pt-br, com o `AMBIENTE`, mostrando tabela, id e sequência,
-  nunca o payload.
+- **Logs:** em JSON, pelo SME Sidecar SDK. O `request_id` de cada linha é o
+  `transaction_id` da mensagem. Mostram tabela, id e sequência, nunca o
+  payload.
 - **Código:** pt-br, docstrings no padrão Google, black + ruff + mypy com
   79 colunas e cobertura mínima de 80%.
 
@@ -101,15 +108,25 @@ cp .env.example .env
 
 | Variável | Descrição |
 |----------|-----------|
-| `AMBIENTE` | `local` ou `test`. Aparece em cada linha de log. |
-| `LOG_NIVEL` | Nível do log (`INFO`, `DEBUG`, ...). |
+| `SME_SERVICE_NAME`, `SME_SERVICE_VERSION`, `SME_ENVIRONMENT` | Nome, versão e ambiente do serviço nos logs e traces. |
+| `SME_LOG_LEVEL` | Nível do log (`INFO`, `DEBUG`, ...). Sem ela, o SDK usa `ERROR`. |
+| `SME_LOG_FORMAT` | `json` (padrão) ou `console`. |
+| `SME_OTEL_ENABLED` | `true` liga o tracing (padrão `false`). |
+| `SME_OTEL_EXPORTER_OTLP_ENDPOINT`, `SME_OTEL_EXPORTER_OTLP_HEADERS`, `SME_OTEL_EXPORTER_OTLP_INSECURE` | Collector OTLP, autenticação e uso sem TLS. |
+| `SME_BROKER_URL`, `SME_LOG_QUEUE` | Broker e fila de logs. Sem a fila, os logs saem só no console. |
 | `DJANGO_SECRET_KEY` | Chave secreta do Django. Sem ela, o servidor não sobe. |
 | `DJANGO_DEBUG` | `1` para desenvolvimento, `0` para produção. |
 | `DJANGO_ALLOWED_HOSTS` | Hosts aceitos, separados por vírgula. |
-| `SGP_DB_NOME`, `SGP_DB_USUARIO`, `SGP_DB_SENHA`, `SGP_DB_HOST`, `SGP_DB_PORTA` | Conexão com o SGP_DB. |
-| `SGP_DB_SCHEMA` | Schema do integrador no SGP_DB (padrão `integrador_calendario`). |
-| `CALENDARIO_DB_NOME`, `CALENDARIO_DB_USUARIO`, `CALENDARIO_DB_SENHA`, `CALENDARIO_DB_HOST`, `CALENDARIO_DB_PORTA` | Conexão com o SGP_CALENDARIO_DB. |
+| `URL_BANCO_SGP_DB` | Conexão com o SGP_DB: `postgresql://usuario:senha@host:porta/nome_banco`. |
+| `SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO` | Schema da tabela `controle_sincronizacao` no SGP_DB (padrão `integrador_calendario`). |
+| `SGP_DB_SCHEMA_TABELAS_LEGADO` | Schema das tabelas do legado no SGP_DB (padrão `public`). |
+| `URL_BANCO_CALENDARIO` | Conexão com o SGP_CALENDARIO_DB, no mesmo formato. |
 | `CALENDARIO_DB_SCHEMA` | Schema das tabelas do Calendário no SGP_CALENDARIO_DB, onde fica a `outbox` (padrão `calendario`). Deve ser o mesmo usado pelo Microsserviço. |
+| `DB_POOL_MINIMO`, `DB_POOL_MAXIMO` | Conexões mantidas e máximas no pool, por banco e por processo (padrão `1` e `4`). |
+| `DB_TIMEOUT_CONEXAO_SEGUNDOS` | Espera por uma conexão (padrão `10`). |
+| `DB_TIMEOUT_CONSULTA_SEGUNDOS` | Duração máxima de um comando SQL, com a espera por lock (padrão `30`). |
+| `MODO_GRAVACAO_LEGADO` | `simulado` (padrão) só registra em log; `real` grava nas tabelas do legado. |
+| `POSTGRES_DB`, `POSTGRES_DB_CALENDARIO`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Bancos, usuário e senha do PostgreSQL de desenvolvimento. |
 | `CELERY_BROKER_URL` | URL do RabbitMQ: `amqp://usuario:senha@host:porta/vhost`. |
 | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | Usuário do RabbitMQ de desenvolvimento. |
 | `RABBITMQ_EXCHANGE`, `RABBITMQ_ROUTING_KEY`, `RABBITMQ_QUEUE` | Exchange, routing key e fila principal; os mesmos do Microsserviço. |
@@ -120,11 +137,13 @@ cp .env.example .env
 | `PORT_WEB`, `PORT_DEBUGPY`, `PORT_RABBITMQ_UI` | Portas expostas no host em desenvolvimento. |
 
 No `docker-compose-dev.yml`, um único PostgreSQL atende os dois bancos: o
-host é `banco`, a porta é `5432`, e usuário e senha são os mesmos nos dois.
+host é `banco`, a porta é `5432`, e as duas URLs usam os valores de
+`POSTGRES_USER` e `POSTGRES_PASSWORD`.
 O host do RabbitMQ é `rabbitmq`, porta `5672`. O `.env` nunca é commitado.
 
-Sem `SGP_DB_NOME` ou `CALENDARIO_DB_NOME`, o banco correspondente cai
-para SQLite em memória.
+Caracteres especiais no usuário ou na senha vão codificados na URL (`@`
+vira `%40`). Sem `URL_BANCO_SGP_DB` ou `URL_BANCO_CALENDARIO`, o banco
+correspondente cai para SQLite em memória.
 
 ### Ambientes
 
@@ -174,7 +193,7 @@ docker compose up -d --build
 | `make build` | Reconstrói a imagem de desenvolvimento |
 | `make stop` | Para e remove os containers |
 | `make test` | Roda os testes |
-| `make test-postgres` | Roda os testes que precisam de PostgreSQL (concorrência) |
+| `make test-postgres` | Roda os testes que precisam de PostgreSQL (concorrência, conexão e gravação) |
 | `make lint` | Roda black, ruff e mypy |
 | `make coverage` | Roda os testes com cobertura mínima de 80% |
 | `make schema` | Valida e gera o schema OpenAPI em `schema.yml` |
@@ -183,9 +202,9 @@ docker compose up -d --build
 | `make makemigrations` | Cria migrations a partir dos models |
 
 Todos rodam dentro do container de desenvolvimento. Os testes usam SQLite em
-memória e não dependem do banco nem do RabbitMQ. A exceção é o teste de
-concorrência, marcado com `@pytest.mark.postgres`: ele precisa do
-`SELECT ... FOR UPDATE` do PostgreSQL, fica de fora no `make test` e roda com
+memória e não dependem do banco nem do RabbitMQ. A exceção são os testes de
+concorrência, conexão e gravação no legado, marcados com `@pytest.mark.postgres`: eles
+precisam do PostgreSQL, ficam de fora no `make test` e rodam com
 `make test-postgres`, que cria um banco de teste no PostgreSQL do compose.
 
 ## Ambiente local

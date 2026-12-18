@@ -24,8 +24,9 @@ Estrutura do projeto
          models.py          ControleSincronizacao
          repository.py      Última sequência aplicada por registro
          repositorio_outbox.py  Leitura da outbox no SGP_CALENDARIO_DB
-         repositorio_legado.py  Gravação no legado (simulada)
-         queries.py         SQL da outbox
+         repositorio_legado.py  Gravação no legado
+         estrutura_legado.py  Colunas e chaves das tabelas do legado
+         queries.py         SQL da outbox e do legado
        migrations/          Tabela de controle no schema do integrador
        tests/               Testes do app
    config/
@@ -66,7 +67,8 @@ Arquitetura, tem um módulo correspondente:
      - Classifica o erro e conta as tentativas
    * - LegacyRepository
      - ``persistence/repositorio_legado.py``
-     - Grava no SGP_DB; nesta versão, a gravação é simulada
+     - Grava no SGP_DB pelo ``codigo_uuid``, ou só simula, conforme
+       ``MODO_GRAVACAO_LEGADO``
 
 Fluxo de uma mensagem
 ---------------------
@@ -118,7 +120,7 @@ Bancos de dados
      - Acesso
    * - ``default``
      - ``SGP_DB`` (legado), schema ``integrador_calendario``
-     - Escrita só no schema do integrador; recebe as migrations
+     - Escrita; recebe as migrations, só no schema do integrador
    * - ``calendario``
      - ``SGP_CALENDARIO_DB``, schema ``calendario``
      - Somente leitura; nunca recebe migrations
