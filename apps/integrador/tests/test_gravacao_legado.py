@@ -46,9 +46,9 @@ pytestmark = [
 
 ID_LEGADO = 500
 
-CRIAR_TABELA = f"""
+CRIAR_TABELA = """
 CREATE TABLE public.tipo_calendario (
-    id int8 NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH {ID_LEGADO}),
+    id int8 NOT NULL GENERATED ALWAYS AS IDENTITY (START WITH 500),
     ano_letivo int4 NOT NULL,
     nome varchar(50) NOT NULL,
     periodo int NOT NULL,

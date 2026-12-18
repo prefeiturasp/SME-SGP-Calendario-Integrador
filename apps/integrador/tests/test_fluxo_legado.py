@@ -14,6 +14,7 @@ from django.conf import settings
 from django.db import connections
 from django.test import override_settings
 from kombu import Connection, Producer
+from psycopg import sql
 
 from apps.integrador.consumers.consumidor import ConsumidorEventosCalendario
 from apps.integrador.consumers.topologia import Topologia, criar_topologia
@@ -45,9 +46,8 @@ CONFIGURACAO = {
     "RABBITMQ_RETRY_QUEUE": "teste.outbox.retry",
 }
 
-CRIAR_OUTBOX = f"""
-CREATE SCHEMA IF NOT EXISTS {settings.SCHEMA_CALENDARIO};
-CREATE TABLE {settings.SCHEMA_CALENDARIO}.outbox (
+CRIAR_OUTBOX = """
+CREATE TABLE outbox (
     transaction_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tabela varchar(100) NOT NULL,
     registro_id bigint NOT NULL,
@@ -60,10 +60,10 @@ CREATE TABLE {settings.SCHEMA_CALENDARIO}.outbox (
 )
 """
 
-CRIAR_LEGADO = f"""
+CRIAR_LEGADO = """
 CREATE TABLE public.tipo_calendario (
     id int8 GENERATED ALWAYS AS IDENTITY
-        (START WITH {ID_CALENDARIO_LEGADO}) PRIMARY KEY,
+        (START WITH 700) PRIMARY KEY,
     nome varchar(50) NOT NULL,
     modalidade int NOT NULL,
     excluido boolean NOT NULL DEFAULT false,
@@ -135,12 +135,20 @@ class Fluxo:
                 continue
 
 
+def _montar_criacao_schema(schema: str) -> sql.Composed:
+    """Monta a criação do schema da outbox."""
+    return sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(
+        sql.Identifier(schema)
+    )
+
+
 @pytest.fixture
 def bancos() -> Iterator[None]:
     """Cria a outbox e as tabelas do legado."""
     calendario = connections[settings.ALIAS_BANCO_CALENDARIO]
     legado = connections["default"]
     with calendario.cursor() as cursor:
+        cursor.execute(_montar_criacao_schema(settings.SCHEMA_CALENDARIO))
         cursor.execute(CRIAR_OUTBOX)
     with legado.cursor() as cursor:
         cursor.execute(CRIAR_LEGADO)

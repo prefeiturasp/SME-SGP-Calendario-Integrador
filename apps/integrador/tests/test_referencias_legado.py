@@ -39,35 +39,35 @@ ID_CALENDARIO = 700
 ID_TIPO_EVENTO = 800
 ID_REABERTURA = 900
 
-ID = "id int8 GENERATED ALWAYS AS IDENTITY (START WITH {}) PRIMARY KEY"
-COLUNA_UUID = "codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE"
-
-CRIAR_TABELAS = f"""
+CRIAR_TABELAS = """
 CREATE TABLE public.tipo_calendario (
-    {ID.format(ID_CALENDARIO)}, {COLUNA_UUID}
+    id int8 GENERATED ALWAYS AS IDENTITY (START WITH 700) PRIMARY KEY,
+    codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
 );
 CREATE TABLE public.evento_tipo (
-    {ID.format(ID_TIPO_EVENTO)}, {COLUNA_UUID}
+    id int8 GENERATED ALWAYS AS IDENTITY (START WITH 800) PRIMARY KEY,
+    codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
 );
 CREATE TABLE public.evento (
-    {ID.format(1)},
+    id int8 GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nome varchar(200) NOT NULL,
     tipo_calendario_id int8 NOT NULL REFERENCES public.tipo_calendario (id),
     tipo_evento_id int8 NOT NULL,
     evento_pai_id int8 NULL REFERENCES public.evento (id),
     dre_id varchar(15) NULL,
     excluido boolean NOT NULL DEFAULT false,
-    {COLUNA_UUID}
+    codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
 );
 CREATE TABLE public.fechamento_reabertura (
-    {ID.format(ID_REABERTURA)}, {COLUNA_UUID}
+    id int8 GENERATED ALWAYS AS IDENTITY (START WITH 900) PRIMARY KEY,
+    codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
 );
 CREATE TABLE public.fechamento_reabertura_bimestre (
-    {ID.format(1)},
+    id int8 GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     fechamento_reabertura_id int8 NOT NULL
         REFERENCES public.fechamento_reabertura (id),
     bimestre int NOT NULL,
-    {COLUNA_UUID}
+    codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
 );
 """
 
@@ -76,6 +76,16 @@ DROP TABLE public.fechamento_reabertura_bimestre,
     public.fechamento_reabertura, public.evento, public.evento_tipo,
     public.tipo_calendario
 """
+
+INCLUIR = {
+    "tipo_calendario": (
+        "INSERT INTO public.tipo_calendario (codigo_uuid) VALUES (%s)"
+    ),
+    "evento_tipo": "INSERT INTO public.evento_tipo (codigo_uuid) VALUES (%s)",
+    "fechamento_reabertura": (
+        "INSERT INTO public.fechamento_reabertura (codigo_uuid) VALUES (%s)"
+    ),
+}
 
 PAYLOAD_EVENTO: dict[str, Any] = {
     "id": 10,
@@ -131,16 +141,13 @@ def orquestrador(outbox: OutboxEmMemoria) -> OrquestradorSincronizacao:
 def _incluir(tabela: str, codigo_uuid: UUID) -> None:
     """Inclui um registro que só tem id e ``codigo_uuid``."""
     with connection.cursor() as cursor:
-        cursor.execute(
-            f"INSERT INTO public.{tabela} (codigo_uuid) VALUES (%s)",
-            [codigo_uuid],
-        )
+        cursor.execute(INCLUIR[tabela], [codigo_uuid])
 
 
-def _linhas(tabela: str, colunas: str) -> list[tuple[Any, ...]]:
-    """Lê as colunas informadas de uma tabela."""
+def _consultar(consulta: str) -> list[tuple[Any, ...]]:
+    """Lê as linhas de uma consulta no legado."""
     with connection.cursor() as cursor:
-        cursor.execute(f"SELECT {colunas} FROM public.{tabela}")
+        cursor.execute(consulta)
         return list(cursor.fetchall())
 
 
@@ -159,8 +166,9 @@ def test_grava_as_chaves_com_o_id_do_legado(
         _corpo(outbox.adicionar(tabela="evento", payload=PAYLOAD_EVENTO))
     )
 
-    assert _linhas(
-        "evento", "tipo_calendario_id, tipo_evento_id, evento_pai_id, dre_id"
+    assert _consultar(
+        "SELECT tipo_calendario_id, tipo_evento_id, evento_pai_id, dre_id "
+        "FROM public.evento"
     ) == [(ID_CALENDARIO, ID_TIPO_EVENTO, None, "108600")]
 
 
@@ -176,7 +184,7 @@ def test_referencia_ausente_e_aplicada_depois(
 
     _incluir("tipo_calendario", UUID_CALENDARIO)
     assert orquestrador.processar(corpo) is Decisao.APLICAR
-    assert len(_linhas("evento", "id")) == 1
+    assert len(_consultar("SELECT id FROM public.evento")) == 1
 
 
 @pytest.mark.parametrize("campo", ["tipo_calendario", "tipo_evento"])
@@ -195,7 +203,7 @@ def test_chave_sem_codigo_uuid_e_recusada(
             _corpo(outbox.adicionar(tabela="evento", payload=payload))
         )
 
-    assert _linhas("evento", "id") == []
+    assert _consultar("SELECT id FROM public.evento") == []
 
 
 def test_referencia_para_tabela_desconhecida(
@@ -264,7 +272,10 @@ def test_tabela_sem_excluido_apaga_a_linha(
             )
         )
     )
-    assert _linhas(tabela, "fechamento_reabertura_id, bimestre") == [
+    assert _consultar(
+        "SELECT fechamento_reabertura_id, bimestre "
+        "FROM public.fechamento_reabertura_bimestre"
+    ) == [
         (ID_REABERTURA, 2),
         (ID_REABERTURA, 3),
     ]
@@ -280,7 +291,9 @@ def test_tabela_sem_excluido_apaga_a_linha(
         )
     )
 
-    assert _linhas(tabela, "bimestre") == [(3,)]
+    assert _consultar(
+        "SELECT bimestre FROM public.fechamento_reabertura_bimestre"
+    ) == [(3,)]
 
 
 def test_linha_ja_apagada_pelo_legado(
