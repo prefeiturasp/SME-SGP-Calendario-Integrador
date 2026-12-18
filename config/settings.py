@@ -8,6 +8,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -72,6 +73,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 #   do integrador; as tabelas do legado, em SCHEMA_TABELAS_LEGADO.
 #   calendario: SGP_CALENDARIO_DB. Somente leitura da outbox.
 ALIAS_BANCO_CALENDARIO = "calendario"
+URL_BANCO_SGP_DB = os.environ.get("URL_BANCO_SGP_DB", "")
+URL_BANCO_CALENDARIO = os.environ.get("URL_BANCO_CALENDARIO", "")
 SCHEMA_CONTROLE_SINCRONIZACAO = os.environ.get(
     "SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO", "integrador_calendario"
 )
@@ -97,30 +100,30 @@ _SQLITE_EM_MEMORIA = {
 }
 
 
-def _configurar_banco(prefixo: str, schema: str) -> dict[str, Any]:
+def _configurar_banco(url: str, schema: str) -> dict[str, Any]:
     """Monta a configuração Django de um banco PostgreSQL.
 
     Args:
-        prefixo: Prefixo das variáveis de ambiente do banco, como
-            ``SGP_DB`` ou ``CALENDARIO_DB``.
+        url: URL no formato
+            ``postgresql://usuario:senha@host:porta/nome_banco``.
         schema: Schema colocado à frente do ``public`` no
             ``search_path`` da conexão.
 
     Returns:
-        Dicionário de configuração do Django. Sem a variável
-        ``<prefixo>_NOME``, retorna SQLite em memória.
+        Dicionário de configuração do Django. Sem URL, retorna SQLite
+        em memória.
     """
-    nome = os.environ.get(f"{prefixo}_NOME", "")
-    if not nome:
+    if not url:
         return dict(_SQLITE_EM_MEMORIA)
 
+    partes = urlparse(url)
     return {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": nome,
-        "USER": os.environ.get(f"{prefixo}_USUARIO", ""),
-        "PASSWORD": os.environ.get(f"{prefixo}_SENHA", ""),
-        "HOST": os.environ.get(f"{prefixo}_HOST", ""),
-        "PORT": os.environ.get(f"{prefixo}_PORTA", ""),
+        "NAME": partes.path.lstrip("/"),
+        "USER": unquote(partes.username or ""),
+        "PASSWORD": unquote(partes.password or ""),
+        "HOST": partes.hostname or "",
+        "PORT": str(partes.port or ""),
         # Testa a conexão ao tirá-la do pool e troca a que caiu.
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
@@ -147,21 +150,23 @@ TESTES_COM_POSTGRES = os.environ.get("TESTES_COM_POSTGRES") == "1"
 if EM_TESTE:
     DATABASES = {
         "default": (
-            _configurar_banco("SGP_DB", SCHEMA_CONTROLE_SINCRONIZACAO)
+            _configurar_banco(URL_BANCO_SGP_DB, SCHEMA_CONTROLE_SINCRONIZACAO)
             if TESTES_COM_POSTGRES
             else dict(_SQLITE_EM_MEMORIA)
         ),
         ALIAS_BANCO_CALENDARIO: (
-            _configurar_banco("CALENDARIO_DB", SCHEMA_CALENDARIO)
+            _configurar_banco(URL_BANCO_CALENDARIO, SCHEMA_CALENDARIO)
             if TESTES_COM_POSTGRES
             else dict(_SQLITE_EM_MEMORIA)
         ),
     }
 else:
     DATABASES = {
-        "default": _configurar_banco("SGP_DB", SCHEMA_CONTROLE_SINCRONIZACAO),
+        "default": _configurar_banco(
+            URL_BANCO_SGP_DB, SCHEMA_CONTROLE_SINCRONIZACAO
+        ),
         ALIAS_BANCO_CALENDARIO: _configurar_banco(
-            "CALENDARIO_DB", SCHEMA_CALENDARIO
+            URL_BANCO_CALENDARIO, SCHEMA_CALENDARIO
         ),
     }
 

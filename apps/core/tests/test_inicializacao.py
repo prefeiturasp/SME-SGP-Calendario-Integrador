@@ -1,5 +1,7 @@
 """Testes de inicialização: settings, bancos e Celery."""
 
+from urllib.parse import quote
+
 import pytest
 from django.conf import settings
 from sme_sidecar_sdk import runtime
@@ -40,45 +42,34 @@ def test_router_so_migra_o_banco_default(banco: str, esperado: bool) -> None:
     assert RoteadorBancos().allow_migrate(banco, "core") is esperado
 
 
-def test_configurar_banco_sem_nome_usa_sqlite(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Sem ``<prefixo>_NOME`` o banco cai para SQLite em memória."""
-    monkeypatch.delenv("SGP_DB_NOME", raising=False)
-
-    banco = modulo_settings._configurar_banco("SGP_DB", "integrador")
+def test_configurar_banco_sem_url_usa_sqlite() -> None:
+    """Sem URL o banco cai para SQLite em memória."""
+    banco = modulo_settings._configurar_banco("", "integrador")
 
     assert banco["ENGINE"] == "django.db.backends.sqlite3"
 
 
-def test_configurar_banco_le_variaveis_do_ambiente(
+def test_configurar_banco_le_a_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Monta PostgreSQL com schema, pool e timeouts configurados."""
-    valores = {
-        "NOME": "nome",
-        "USUARIO": "usuario",
-        "SENHA": "valor-de-teste",
-        "HOST": "host",
-        "PORTA": "porta",
-    }
-    for sufixo, valor in valores.items():
-        monkeypatch.setenv(f"CALENDARIO_DB_{sufixo}", valor)
+    """Monta PostgreSQL com a URL decodificada, schema, pool e timeouts."""
+    senha = "valor@de/teste#1"
+    url = f"postgresql://usuario:{quote(senha, safe='')}@host:5432/nome"
 
     monkeypatch.setattr(modulo_settings, "DB_POOL_MINIMO", 2)
     monkeypatch.setattr(modulo_settings, "DB_POOL_MAXIMO", 6)
     monkeypatch.setattr(modulo_settings, "DB_TIMEOUT_CONEXAO_SEGUNDOS", 5)
     monkeypatch.setattr(modulo_settings, "DB_TIMEOUT_CONSULTA_SEGUNDOS", 20)
 
-    banco = modulo_settings._configurar_banco("CALENDARIO_DB", "calendario")
+    banco = modulo_settings._configurar_banco(url, "calendario")
 
     assert banco == {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "nome",
         "USER": "usuario",
-        "PASSWORD": valores["SENHA"],
+        "PASSWORD": senha,
         "HOST": "host",
-        "PORT": "porta",
+        "PORT": "5432",
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "connect_timeout": 5,
