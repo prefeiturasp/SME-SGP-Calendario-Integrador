@@ -23,8 +23,8 @@ class RepositorioControleSincronizacao:
 
         Args:
             tabela: Tabela do legado.
-            id_registro: Chave do registro no legado.
-            codigo_uuid: Identidade do registro no legado.
+            id_registro: Chave do registro no Microsserviço.
+            codigo_uuid: Identidade do registro nos dois bancos.
 
         Returns:
             Dicionário com ``ultima_sequencia`` e ``codigo_uuid``.
@@ -57,7 +57,7 @@ class RepositorioControleSincronizacao:
 
         Args:
             tabela: Tabela do legado.
-            id_registro: Chave do registro no legado.
+            id_registro: Chave do registro no Microsserviço.
             sequencia: Sequência aplicada.
             transaction_id: Registro da outbox aplicado.
         """

@@ -199,7 +199,7 @@ def test_lacuna_nao_bloqueia_outro_registro(
 
     _consumir_fila(canal, topologia, processador)
 
-    assert [g["dados"]["id"] for g in legado.gravacoes] == [20]
+    assert _nomes_gravados(legado) == ["Versão 1"]
     assert _ultima_sequencia(registro_id=20) == 1
     assert not ControleSincronizacao.objects.filter(id_registro=10).exists()
     assert _devolver_retry(canal, topologia) == 1

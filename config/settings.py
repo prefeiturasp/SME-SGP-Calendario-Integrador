@@ -8,6 +8,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -25,10 +26,6 @@ def _ler_booleano(nome: str, padrao: str = "0") -> bool:
     """
     return os.environ.get(nome, padrao).strip().lower() in ("1", "true")
 
-
-# Ambiente de execução (local, test). Usado só em log e em ajustes não
-# sensíveis; segredos vêm sempre de variáveis de ambiente.
-AMBIENTE = os.environ.get("AMBIENTE", "local")
 
 # Segurança. Sem DJANGO_SECRET_KEY o servidor não sobe: ver
 # config/wsgi.py.
@@ -72,11 +69,30 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Bancos de dados.
-#   default: SGP_DB (legado). O integrador escreve só no schema próprio.
+#   default: SGP_DB (legado). O controle de sincronização fica no schema
+#   do integrador; as tabelas do legado, em SCHEMA_TABELAS_LEGADO.
 #   calendario: SGP_CALENDARIO_DB. Somente leitura da outbox.
 ALIAS_BANCO_CALENDARIO = "calendario"
-SCHEMA_INTEGRADOR = os.environ.get("SGP_DB_SCHEMA", "integrador_calendario")
+URL_BANCO_SGP_DB = os.environ.get("URL_BANCO_SGP_DB", "")
+URL_BANCO_CALENDARIO = os.environ.get("URL_BANCO_CALENDARIO", "")
+SCHEMA_CONTROLE_SINCRONIZACAO = os.environ.get(
+    "SGP_DB_SCHEMA_CONTROLE_SINCRONIZACAO", "integrador_calendario"
+)
+SCHEMA_TABELAS_LEGADO = os.environ.get(
+    "SGP_DB_SCHEMA_TABELAS_LEGADO", "public"
+)
 SCHEMA_CALENDARIO = os.environ.get("CALENDARIO_DB_SCHEMA", "calendario")
+
+# Pool e timeouts, iguais nos dois bancos. Estourar um timeout é falha
+# transitória: a mensagem vai para o retry.
+DB_POOL_MINIMO = int(os.environ.get("DB_POOL_MINIMO", "1"))
+DB_POOL_MAXIMO = int(os.environ.get("DB_POOL_MAXIMO", "4"))
+DB_TIMEOUT_CONEXAO_SEGUNDOS = int(
+    os.environ.get("DB_TIMEOUT_CONEXAO_SEGUNDOS", "10")
+)
+DB_TIMEOUT_CONSULTA_SEGUNDOS = int(
+    os.environ.get("DB_TIMEOUT_CONSULTA_SEGUNDOS", "30")
+)
 
 _SQLITE_EM_MEMORIA = {
     "ENGINE": "django.db.backends.sqlite3",
@@ -84,54 +100,73 @@ _SQLITE_EM_MEMORIA = {
 }
 
 
-def _configurar_banco(prefixo: str, schema: str) -> dict[str, Any]:
+def _configurar_banco(url: str, schema: str) -> dict[str, Any]:
     """Monta a configuração Django de um banco PostgreSQL.
 
     Args:
-        prefixo: Prefixo das variáveis de ambiente do banco, como
-            ``SGP_DB`` ou ``CALENDARIO_DB``.
+        url: URL no formato
+            ``postgresql://usuario:senha@host:porta/nome_banco``.
         schema: Schema colocado à frente do ``public`` no
             ``search_path`` da conexão.
 
     Returns:
-        Dicionário de configuração do Django. Sem a variável
-        ``<prefixo>_NOME``, retorna SQLite em memória.
+        Dicionário de configuração do Django. Sem URL, retorna SQLite
+        em memória.
     """
-    nome = os.environ.get(f"{prefixo}_NOME", "")
-    if not nome:
+    if not url:
         return dict(_SQLITE_EM_MEMORIA)
 
+    partes = urlparse(url)
     return {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": nome,
-        "USER": os.environ.get(f"{prefixo}_USUARIO", ""),
-        "PASSWORD": os.environ.get(f"{prefixo}_SENHA", ""),
-        "HOST": os.environ.get(f"{prefixo}_HOST", ""),
-        "PORT": os.environ.get(f"{prefixo}_PORTA", ""),
-        "OPTIONS": {"options": f"-c search_path={schema},public"},
+        "NAME": partes.path.lstrip("/"),
+        "USER": unquote(partes.username or ""),
+        "PASSWORD": unquote(partes.password or ""),
+        "HOST": partes.hostname or "",
+        "PORT": str(partes.port or ""),
+        # Testa a conexão ao tirá-la do pool e troca a que caiu.
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "connect_timeout": DB_TIMEOUT_CONEXAO_SEGUNDOS,
+            "options": (
+                f"-c search_path={schema},public "
+                f"-c statement_timeout={DB_TIMEOUT_CONSULTA_SEGUNDOS}s"
+            ),
+            "pool": {
+                "min_size": DB_POOL_MINIMO,
+                "max_size": DB_POOL_MAXIMO,
+                "timeout": DB_TIMEOUT_CONEXAO_SEGUNDOS,
+            },
+        },
     }
 
 
 # Testes (manage.py test ou pytest) usam SQLite em memória. Com
-# TESTES_COM_POSTGRES=1, o default usa o PostgreSQL do .env, para os
-# testes que dependem do SELECT ... FOR UPDATE.
+# TESTES_COM_POSTGRES=1, os dois bancos usam o PostgreSQL do .env, para
+# os testes marcados com postgres.
 EM_TESTE = "test" in sys.argv or "pytest" in sys.modules
 TESTES_COM_POSTGRES = os.environ.get("TESTES_COM_POSTGRES") == "1"
 
 if EM_TESTE:
     DATABASES = {
         "default": (
-            _configurar_banco("SGP_DB", SCHEMA_INTEGRADOR)
+            _configurar_banco(URL_BANCO_SGP_DB, SCHEMA_CONTROLE_SINCRONIZACAO)
             if TESTES_COM_POSTGRES
             else dict(_SQLITE_EM_MEMORIA)
         ),
-        ALIAS_BANCO_CALENDARIO: dict(_SQLITE_EM_MEMORIA),
+        ALIAS_BANCO_CALENDARIO: (
+            _configurar_banco(URL_BANCO_CALENDARIO, SCHEMA_CALENDARIO)
+            if TESTES_COM_POSTGRES
+            else dict(_SQLITE_EM_MEMORIA)
+        ),
     }
 else:
     DATABASES = {
-        "default": _configurar_banco("SGP_DB", SCHEMA_INTEGRADOR),
+        "default": _configurar_banco(
+            URL_BANCO_SGP_DB, SCHEMA_CONTROLE_SINCRONIZACAO
+        ),
         ALIAS_BANCO_CALENDARIO: _configurar_banco(
-            "CALENDARIO_DB", SCHEMA_CALENDARIO
+            URL_BANCO_CALENDARIO, SCHEMA_CALENDARIO
         ),
     }
 
@@ -146,30 +181,6 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-# Log no console, com o ambiente em cada linha.
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "padrao": {
-            "format": (
-                f"%(asctime)s %(levelname)s [{AMBIENTE}] %(name)s "
-                "%(message)s"
-            ),
-        },
-    },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "padrao",
-        },
-    },
-    "root": {
-        "handlers": ["console"],
-        "level": os.environ.get("LOG_NIVEL", "INFO"),
-    },
-}
 
 # Celery. O worker hospeda o consumidor das mensagens do Calendário;
 # este projeto não publica tasks.
@@ -204,6 +215,10 @@ RABBITMQ_DEAD_LETTER_QUEUE = os.environ.get(
 RABBITMQ_RETRY_QUEUE = os.environ.get(
     "RABBITMQ_RETRY_QUEUE", "sme.sgp.calendario.integrador.outbox.retry"
 )
+
+# Gravação nas tabelas do legado: ``simulado`` só registra em log;
+# ``real`` grava no SGP_DB.
+MODO_GRAVACAO_LEGADO = os.environ.get("MODO_GRAVACAO_LEGADO", "simulado")
 
 # Retentativas: quantas vezes uma mensagem volta pela fila de retry e
 # quanto tempo ela espera lá antes de voltar à fila principal.

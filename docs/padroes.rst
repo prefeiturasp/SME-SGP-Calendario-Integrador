@@ -74,11 +74,13 @@ Erros e retentativas
         - Tipo
         - Destino
       * - Corpo fora do contrato, coluna a renomear ausente do payload,
-          ``codigo_uuid`` divergente
+          ``codigo_uuid`` divergente, tabela ou coluna inexistente no
+          legado, chave estrangeira sem ``codigo_uuid``
         - Permanente
         - Fila de falhas (DLQ)
       * - Lacuna de sequência, ``transaction_id`` ainda fora da outbox,
-          falha de banco
+          registro a excluir ou registro apontado por chave estrangeira
+          ausente do legado, falha de banco
         - Transitório
         - Fila de retry
 
@@ -88,23 +90,62 @@ Erros e retentativas
    fila; assim, mudar ``ESPERA_RETENTATIVA_SEGUNDOS`` não exige recriar a
    fila no RabbitMQ.
 
+Gravação no legado
+   ``INSERIR`` e ``ALTERAR`` fazem upsert pelo ``codigo_uuid``; o legado gera
+   o próprio ``id``. ``EXCLUIR`` marca ``excluido`` e grava a data e a
+   autoria. Se a tabela não tem a coluna ``excluido``, como
+   ``fechamento_reabertura_bimestre``, a linha é apagada. Os nomes de
+   schema, tabela e coluna entram no SQL com ``psycopg.sql.Identifier``, e
+   os valores, como parâmetros.
+
+Estrutura do legado
+   As colunas e as chaves estrangeiras vêm do catálogo do ``SGP_DB``. As
+   colunas de auditoria e ``excluido`` são descartadas quando a tabela do
+   legado não as tem. A falta de qualquer outra coluna é erro permanente,
+   para nenhum dado ser perdido sem aviso.
+
+Chaves estrangeiras
+   Os ids diferem entre os bancos. Por isso, cada chave do payload
+   (``tipo_calendario_id``) vem com o ``codigo_uuid`` do registro apontado
+   (``tipo_calendario_codigo_uuid``), e o Integrador grava o id que esse
+   registro tem no legado. Se ele ainda não existe, a mensagem vai para o
+   retry. Modalidade, DRE e UE são gravadas com o valor do payload.
+   As chaves que o legado usa sem constraint ficam em
+   ``REFERENCIAS_SEM_CONSTRAINT`` (``persistence/estrutura_legado.py``).
+
+Modo de gravação
+   ``MODO_GRAVACAO_LEGADO=simulado`` (padrão) só registra em log o que seria
+   gravado; ``real`` grava no ``SGP_DB``. O controle de sequência é gravado
+   nos dois modos.
+
 Conexões com o banco
-   O consumidor descarta conexões quebradas antes e depois de cada
-   mensagem. Depois de uma queda do banco, a próxima mensagem abre uma
-   conexão nova, e o consumo continua sem reiniciar o worker.
+   Cada banco tem um pool de conexões. O consumidor devolve a conexão ao
+   pool antes e depois de cada mensagem, e o pool testa a conexão ao
+   entregá-la. Depois de uma queda do banco, a próxima mensagem recebe uma
+   conexão nova, e o consumo continua sem reiniciar o worker. Estourar o
+   tempo de conexão ou de consulta é falha transitória.
 
 Novas tabelas
    O payload vai para a tabela de mesmo nome no legado, coluna a coluna,
-   sem o ``codigo_uuid``, que o legado não tem. Tabela nova com os mesmos
-   nomes do legado não exige código. Quando um nome difere, a tabela ganha
+   sem o ``id``, que é gerado pelo legado. Tabela nova com os mesmos nomes
+   do legado não exige código. Quando um nome difere, a tabela ganha
    uma entrada em ``MAPEADORES`` (``services/mapeadores/__init__.py``),
    com ``renomear`` e, se preciso, ``ignorar``. Exemplo:
    ``tipo_calendario`` renomeia ``modalidade_id`` para ``modalidade``.
+   Chave estrangeira sem constraint no legado entra em
+   ``REFERENCIAS_SEM_CONSTRAINT``.
 
 Logs
 ----
 
-- Cada linha traz o ``AMBIENTE`` e o nome do módulo.
+- O SME Sidecar SDK é inicializado no ``ready()`` do app ``core``, no
+  ``web`` e no ``worker``, e formata os logs em JSON.
+- Cada linha traz o serviço, o ambiente e o nome do módulo.
+- O consumidor usa o ``transaction_id`` da mensagem como id de correlação.
+  Ele sai no campo ``request_id`` de todos os logs da mensagem: leitura da
+  ``outbox``, gravação, retry e DLQ.
+- Com ``SME_OTEL_ENABLED=true``, cada mensagem gera um span
+  ``processar_mensagem``.
 - Os logs da sincronização mostram tabela, id do registro e sequência,
   nunca o conteúdo do payload, para não expor dados pessoais.
 
@@ -137,8 +178,12 @@ Testes
 - ``test_criterios.py`` cobre os critérios de aceite: mensagem repetida,
   mensagem antiga, mensagens fora de ordem e lacuna que não bloqueia
   outros registros.
-- O teste de concorrência é marcado com ``@pytest.mark.postgres`` e roda
-  com ``make test-postgres``, porque depende do ``SELECT ... FOR UPDATE``.
+- Os testes de concorrência, conexão e gravação no legado são marcados com
+  ``@pytest.mark.postgres`` e rodam com ``make test-postgres``, porque
+  dependem do PostgreSQL.
+- ``test_fluxo_legado.py`` também usa o RabbitMQ: publica o
+  ``transaction_id``, consome como o worker e confere a linha no legado, o
+  retry e a DLQ. As filas e os bancos são só do teste.
 
 Configuração
 ------------

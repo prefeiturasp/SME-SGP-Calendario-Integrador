@@ -19,4 +19,11 @@ class Decisao(StrEnum):
     ADIAR = "ADIAR"
 
 
+class ModoGravacao(StrEnum):
+    """Como as alterações chegam às tabelas do legado."""
+
+    SIMULADO = "simulado"
+    REAL = "real"
+
+
 VERSOES_PAYLOAD_SUPORTADAS = frozenset({1})

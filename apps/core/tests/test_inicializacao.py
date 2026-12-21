@@ -1,7 +1,10 @@
 """Testes de inicialização: settings, bancos e Celery."""
 
+from urllib.parse import quote
+
 import pytest
 from django.conf import settings
+from sme_sidecar_sdk import runtime
 
 from config import celery_app
 from config import settings as modulo_settings
@@ -39,41 +42,42 @@ def test_router_so_migra_o_banco_default(banco: str, esperado: bool) -> None:
     assert RoteadorBancos().allow_migrate(banco, "core") is esperado
 
 
-def test_configurar_banco_sem_nome_usa_sqlite(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Sem ``<prefixo>_NOME`` o banco cai para SQLite em memória."""
-    monkeypatch.delenv("SGP_DB_NOME", raising=False)
-
-    banco = modulo_settings._configurar_banco("SGP_DB", "integrador")
+def test_configurar_banco_sem_url_usa_sqlite() -> None:
+    """Sem URL o banco cai para SQLite em memória."""
+    banco = modulo_settings._configurar_banco("", "integrador")
 
     assert banco["ENGINE"] == "django.db.backends.sqlite3"
 
 
-def test_configurar_banco_le_variaveis_e_define_search_path(
+def test_configurar_banco_le_a_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Com as variáveis definidas, monta PostgreSQL no schema pedido."""
-    valores = {
-        "NOME": "nome",
-        "USUARIO": "usuario",
-        "SENHA": "valor-de-teste",
-        "HOST": "host",
-        "PORTA": "porta",
-    }
-    for sufixo, valor in valores.items():
-        monkeypatch.setenv(f"CALENDARIO_DB_{sufixo}", valor)
+    """Monta PostgreSQL com a URL decodificada, schema, pool e timeouts."""
+    senha = "valor@de/teste#1"
+    url = f"postgresql://usuario:{quote(senha, safe='')}@host:5432/nome"
 
-    banco = modulo_settings._configurar_banco("CALENDARIO_DB", "calendario")
+    monkeypatch.setattr(modulo_settings, "DB_POOL_MINIMO", 2)
+    monkeypatch.setattr(modulo_settings, "DB_POOL_MAXIMO", 6)
+    monkeypatch.setattr(modulo_settings, "DB_TIMEOUT_CONEXAO_SEGUNDOS", 5)
+    monkeypatch.setattr(modulo_settings, "DB_TIMEOUT_CONSULTA_SEGUNDOS", 20)
+
+    banco = modulo_settings._configurar_banco(url, "calendario")
 
     assert banco == {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "nome",
         "USER": "usuario",
-        "PASSWORD": valores["SENHA"],
+        "PASSWORD": senha,
         "HOST": "host",
-        "PORT": "porta",
-        "OPTIONS": {"options": "-c search_path=calendario,public"},
+        "PORT": "5432",
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "connect_timeout": 5,
+            "options": (
+                "-c search_path=calendario,public -c statement_timeout=20s"
+            ),
+            "pool": {"min_size": 2, "max_size": 6, "timeout": 5},
+        },
     }
 
 
@@ -95,3 +99,11 @@ def test_app_celery_carrega_configuracao_do_django() -> None:
     assert celery_app.conf.worker_prefetch_multiplier == 1
     assert celery_app.conf.accept_content == ["json"]
     assert celery_app.conf.timezone == "America/Sao_Paulo"
+
+
+def test_sdk_sidecar_inicializa_com_o_django() -> None:
+    """O ``ready()`` do core liga os logs estruturados do SDK."""
+    estado = runtime.state()
+
+    assert estado is not None
+    assert estado.logging_enabled

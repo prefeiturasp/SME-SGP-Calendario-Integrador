@@ -4,12 +4,12 @@ from django.db import models
 
 
 class ControleSincronizacao(models.Model):
-    """Última sequência aplicada por registro do legado.
+    """Última sequência aplicada por registro do Calendário.
 
     Attributes:
         tabela: Tabela do legado.
-        id_registro: Chave do registro no legado.
-        codigo_uuid: Identidade do registro no legado.
+        id_registro: Chave do registro no Microsserviço.
+        codigo_uuid: Identidade do registro nos dois bancos.
         ultima_sequencia: Última sequência aplicada; ``0`` se nenhuma.
         ultimo_transaction_id: Registro da outbox aplicado por último.
         atualizado_em: Momento da última alteração do controle.

@@ -1,10 +1,15 @@
 """Testes do consumidor, com o transporte em memória do kombu."""
 
+import io
+import json
+import logging
 from typing import Any
 
 import pytest
 from django.db import OperationalError
 from kombu import Producer
+from sme_sidecar_sdk import Settings, get_correlation_id
+from sme_sidecar_sdk.observability.logging import configure_logging
 
 from apps.integrador.constants import Decisao
 from apps.integrador.consumers.consumidor import (
@@ -33,10 +38,12 @@ class OrquestradorFalso(OrquestradorSincronizacao):
     def __init__(self) -> None:
         """Começa sem mensagens processadas."""
         self.processadas: list[Any] = []
+        self.correlacoes: list[str | None] = []
 
     def processar(self, corpo: object) -> Decisao:
         """Registra o corpo e falha se ele pedir."""
         self.processadas.append(corpo)
+        self.correlacoes.append(get_correlation_id())
         assert isinstance(corpo, dict)
         erro = self.ERROS.get(corpo.get("falha", ""))
         if erro:
@@ -245,3 +252,66 @@ def test_step_registrado_no_worker() -> None:
         "apps.integrador.consumers.consumidor:ConsumidorEventosCalendario"
         in celery_app.steps["consumer"]
     )
+
+
+TRANSACTION_ID = "7c2f0d5e-3a41-4a0e-9d54-0f4b6a1c2d3e"
+
+
+def test_transaction_id_e_o_id_de_correlacao(
+    canal: Any,
+    topologia: Topologia,
+    processador: ProcessadorMensagens,
+    orquestrador: OrquestradorFalso,
+) -> None:
+    """A correlação vale durante o processamento e termina com ele."""
+    _publicar(canal, topologia, {"transaction_id": TRANSACTION_ID})
+
+    _processar_proxima(canal, topologia, processador)
+
+    assert orquestrador.correlacoes == [TRANSACTION_ID]
+    assert get_correlation_id() is None
+
+
+def test_corpo_invalido_recebe_correlacao_gerada(
+    canal: Any,
+    topologia: Topologia,
+    processador: ProcessadorMensagens,
+    orquestrador: OrquestradorFalso,
+) -> None:
+    """Sem ``transaction_id`` válido, o SDK gera o id da mensagem."""
+    _publicar(canal, topologia, {"transaction_id": "1"})
+
+    _processar_proxima(canal, topologia, processador)
+
+    assert orquestrador.correlacoes[0] not in (None, "1")
+
+
+def test_log_de_falha_traz_o_transaction_id(
+    canal: Any,
+    topologia: Topologia,
+    processador: ProcessadorMensagens,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O log em JSON do retry sai com o id da mensagem."""
+    saida = io.StringIO()
+    raiz = logging.getLogger()
+    monkeypatch.setattr(raiz, "handlers", list(raiz.handlers))
+    monkeypatch.setattr("sys.stdout", saida)
+    nivel = raiz.level
+    configure_logging(
+        Settings(log_level="INFO", log_format="json", log_queue="")
+    )
+    _publicar(
+        canal,
+        topologia,
+        {"transaction_id": TRANSACTION_ID, "falha": "banco"},
+    )
+
+    try:
+        _processar_proxima(canal, topologia, processador)
+    finally:
+        raiz.setLevel(nivel)
+
+    linha = json.loads(saida.getvalue().splitlines()[-1])
+    assert linha["request_id"] == TRANSACTION_ID
+    assert "retry" in linha["event"]
