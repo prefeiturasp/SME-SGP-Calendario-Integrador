@@ -7,11 +7,9 @@ from django.db import connections
 
 from apps.integrador.domain.excecoes import EstruturaLegadoError
 from apps.integrador.persistence.queries import OBTER_ESTRUTURA_TABELA
-
-REFERENCIAS_SEM_CONSTRAINT: dict[str, dict[str, str]] = {
-    "evento": {"tipo_evento_id": "evento_tipo"},
-    "periodo_escolar": {"tipo_calendario_id": "tipo_calendario"},
-}
+from apps.integrador.persistence.regras_legado import (
+    REFERENCIAS_SEM_CONSTRAINT,
+)
 
 
 @dataclass(frozen=True)

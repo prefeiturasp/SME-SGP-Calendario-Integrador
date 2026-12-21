@@ -35,11 +35,23 @@ pytestmark = [
 UUID_CALENDARIO = uuid4()
 UUID_TIPO_EVENTO = uuid4()
 UUID_REABERTURA = uuid4()
+UUID_REABERTURA_NOVA = uuid4()
 ID_CALENDARIO = 700
 ID_TIPO_EVENTO = 800
 ID_REABERTURA = 900
 
 CRIAR_TABELAS = """
+CREATE TABLE public.dre (
+    id int8 GENERATED ALWAYS AS IDENTITY (START WITH 20) PRIMARY KEY,
+    dre_id varchar(15) NULL
+);
+CREATE TABLE public.ue (
+    id int8 GENERATED ALWAYS AS IDENTITY (START WITH 30) PRIMARY KEY,
+    ue_id varchar(15) NULL,
+    dre_id int8 NULL REFERENCES public.dre (id)
+);
+INSERT INTO public.dre (dre_id) VALUES ('108100'), ('108600');
+INSERT INTO public.ue (ue_id, dre_id) VALUES ('094765', 21);
 CREATE TABLE public.tipo_calendario (
     id int8 GENERATED ALWAYS AS IDENTITY (START WITH 700) PRIMARY KEY,
     codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
@@ -60,6 +72,8 @@ CREATE TABLE public.evento (
 );
 CREATE TABLE public.fechamento_reabertura (
     id int8 GENERATED ALWAYS AS IDENTITY (START WITH 900) PRIMARY KEY,
+    dre_id int8 NULL REFERENCES public.dre (id),
+    ue_id int8 NULL REFERENCES public.ue (id),
     codigo_uuid uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE
 );
 CREATE TABLE public.fechamento_reabertura_bimestre (
@@ -74,7 +88,7 @@ CREATE TABLE public.fechamento_reabertura_bimestre (
 REMOVER_TABELAS = """
 DROP TABLE public.fechamento_reabertura_bimestre,
     public.fechamento_reabertura, public.evento, public.evento_tipo,
-    public.tipo_calendario
+    public.tipo_calendario, public.ue, public.dre
 """
 
 INCLUIR = {
@@ -170,6 +184,53 @@ def test_grava_as_chaves_com_o_id_do_legado(
         "SELECT tipo_calendario_id, tipo_evento_id, evento_pai_id, dre_id "
         "FROM public.evento"
     ) == [(ID_CALENDARIO, ID_TIPO_EVENTO, None, "108600")]
+
+
+def test_dre_e_ue_pelo_codigo_eol(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """A reabertura grava o id interno de DRE e UE; o evento, o código."""
+    _incluir("tipo_calendario", UUID_CALENDARIO)
+    orquestrador.processar(
+        _corpo(outbox.adicionar(tabela="evento", payload=PAYLOAD_EVENTO))
+    )
+    orquestrador.processar(
+        _corpo(
+            outbox.adicionar(
+                tabela="fechamento_reabertura",
+                registro_id=11,
+                codigo_uuid=UUID_REABERTURA_NOVA,
+                payload={
+                    "dre_id": "108600",
+                    "ue_id": "094765",
+                    "codigo_uuid": str(UUID_REABERTURA_NOVA),
+                },
+            )
+        )
+    )
+
+    assert _consultar(
+        "SELECT dre_id, ue_id FROM public.fechamento_reabertura "
+        "WHERE dre_id IS NOT NULL"
+    ) == [(21, 30)]
+    assert _consultar("SELECT dre_id FROM public.evento") == [("108600",)]
+
+
+def test_codigo_eol_fora_do_legado(
+    orquestrador: OrquestradorSincronizacao, outbox: OutboxEmMemoria
+) -> None:
+    """Fica no retry até a UE chegar ao legado."""
+    with pytest.raises(ReferenciaNaoEncontradaError, match="999999"):
+        orquestrador.processar(
+            _corpo(
+                outbox.adicionar(
+                    tabela="fechamento_reabertura",
+                    payload={"dre_id": "108600", "ue_id": "999999"},
+                )
+            )
+        )
+
+    assert not ControleSincronizacao.objects.exists()
 
 
 def test_referencia_ausente_e_aplicada_depois(

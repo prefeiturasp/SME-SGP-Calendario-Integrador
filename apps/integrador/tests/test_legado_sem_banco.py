@@ -34,6 +34,13 @@ ESTRUTURA_EVENTO = [
     ("codigo_uuid", None),
 ]
 ESTRUTURA_SEM_EXCLUIDO = [("id", None), ("codigo_uuid", None)]
+ESTRUTURA_REABERTURA = [
+    ("id", None),
+    ("descricao", None),
+    ("dre_id", "dre"),
+    ("ue_id", "ue"),
+    ("codigo_uuid", None),
+]
 
 
 @pytest.fixture
@@ -87,7 +94,8 @@ def test_upsert_traduz_as_chaves(cursor: MagicMock) -> None:
 
     busca, parametros_busca = cursor.execute.call_args_list[1].args
     assert busca.as_string(None) == (
-        'SELECT id FROM "public"."tipo_calendario" WHERE codigo_uuid = %s'
+        'SELECT id FROM "public"."tipo_calendario" '
+        'WHERE "codigo_uuid" = %s ORDER BY id LIMIT 1'
     )
     assert parametros_busca == [UUID_CALENDARIO]
     comando, parametros = _ultimo_comando(cursor)
@@ -96,6 +104,59 @@ def test_upsert_traduz_as_chaves(cursor: MagicMock) -> None:
         '"tipo_calendario_id", "tipo_evento_id") VALUES'
     )
     assert parametros == ["Natal", CODIGO_UUID, 700, None]
+
+
+@pytest.mark.parametrize("ue_id", ["094765", None])
+def test_dre_e_ue_pelo_codigo_eol(
+    cursor: MagicMock, ue_id: str | None
+) -> None:
+    """Grava o id do legado achado pelo código EOL; o nulo fica nulo."""
+    cursor.fetchall.return_value = ESTRUTURA_REABERTURA
+    cursor.fetchone.side_effect = [(2,), (35,)]
+
+    RepositorioLegadoReal().inserir_ou_atualizar(
+        "fechamento_reabertura",
+        {"dre_id": 108100, "ue_id": ue_id, "codigo_uuid": CODIGO_UUID},
+        {},
+    )
+
+    buscas = [
+        (chamada.args[0].as_string(None), chamada.args[1])
+        for chamada in cursor.execute.call_args_list[1:-1]
+    ]
+    esperadas = [
+        (
+            'SELECT id FROM "public"."dre" WHERE "dre_id" = %s '
+            "ORDER BY id LIMIT 1",
+            ["108100"],
+        ),
+        (
+            'SELECT id FROM "public"."ue" WHERE "ue_id" = %s '
+            "ORDER BY id LIMIT 1",
+            ["094765"],
+        ),
+    ]
+    assert buscas == esperadas[: 2 if ue_id else 1]
+    assert _ultimo_comando(cursor)[1] == [
+        2,
+        35 if ue_id else None,
+        CODIGO_UUID,
+    ]
+
+
+def test_codigo_eol_ausente_impede_a_gravacao(cursor: MagicMock) -> None:
+    """DRE fora do legado vai para o retry, como as outras chaves."""
+    cursor.fetchall.return_value = ESTRUTURA_REABERTURA
+    cursor.fetchone.return_value = None
+
+    with pytest.raises(ReferenciaNaoEncontradaError, match="108100"):
+        RepositorioLegadoReal().inserir_ou_atualizar(
+            "fechamento_reabertura",
+            {"dre_id": "108100", "codigo_uuid": CODIGO_UUID},
+            {},
+        )
+
+    assert _ultimo_comando(cursor)[0].startswith("SELECT id")
 
 
 def test_referencia_ausente_impede_a_gravacao(cursor: MagicMock) -> None:
