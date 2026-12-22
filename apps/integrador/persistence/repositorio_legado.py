@@ -25,25 +25,13 @@ from apps.integrador.persistence.queries import (
     montar_exclusao_logica,
     montar_upsert,
 )
+from apps.integrador.persistence.regras_legado import (
+    COLUNA_CODIGO_EOL,
+    COLUNAS_OPCIONAIS,
+    COLUNAS_REPASSADAS,
+)
 
 logger = logging.getLogger(__name__)
-
-
-COLUNAS_OPCIONAIS = frozenset(
-    {
-        "criado_em",
-        "criado_por",
-        "criado_rf",
-        "alterado_em",
-        "alterado_por",
-        "alterado_rf",
-        "excluido",
-    }
-)
-
-COLUNAS_REPASSADAS = frozenset(
-    {"dre_id", "ue_id", "wf_aprovacao_id", "aprovador_id"}
-)
 
 
 class RepositorioLegado(Protocol):
@@ -99,6 +87,9 @@ class RepositorioLegadoReal:
             referencias: Coluna de chave estrangeira → ``codigo_uuid`` do
                 registro apontado, gravado com o id do legado.
 
+        A chave para ``dre`` ou ``ue`` vem com o código EOL em ``dados`` e
+        também é gravada com o id do legado.
+
         Raises:
             EstruturaLegadoError: Se a tabela ou uma coluna não existir no
                 legado, ou se uma chave estrangeira vier sem
@@ -113,11 +104,18 @@ class RepositorioLegadoReal:
             for coluna, valor in dados.items()
             if coluna in estrutura.colunas
         }
+        for coluna, apontada in estrutura.referencias.items():
+            if apontada in COLUNA_CODIGO_EOL and linha.get(coluna) is not None:
+                linha[coluna] = self._obter_id(
+                    apontada, COLUNA_CODIGO_EOL[apontada], str(linha[coluna])
+                )
         for coluna, codigo_uuid in referencias.items():
             linha[coluna] = (
                 None
                 if codigo_uuid is None
-                else self._obter_id(estrutura.referencias[coluna], codigo_uuid)
+                else self._obter_id(
+                    estrutura.referencias[coluna], "codigo_uuid", codigo_uuid
+                )
             )
         comando = montar_upsert(
             settings.SCHEMA_TABELAS_LEGADO, tabela, list(linha)
@@ -186,8 +184,10 @@ class RepositorioLegadoReal:
             )
         sem_uuid = sorted(
             coluna
-            for coluna in estrutura.referencias.keys() - COLUNAS_REPASSADAS
-            if dados.get(coluna) is not None
+            for coluna, apontada in estrutura.referencias.items()
+            if coluna not in COLUNAS_REPASSADAS
+            and apontada not in COLUNA_CODIGO_EOL
+            and dados.get(coluna) is not None
         )
         if sem_uuid:
             raise EstruturaLegadoError(
@@ -195,12 +195,14 @@ class RepositorioLegadoReal:
             )
 
     @staticmethod
-    def _obter_id(tabela: str, codigo_uuid: UUID) -> int:
+    def _obter_id(tabela: str, coluna: str, valor: UUID | str) -> int:
         """Busca o id do legado de um registro apontado.
 
         Args:
             tabela: Tabela apontada.
-            codigo_uuid: Identidade do registro apontado.
+            coluna: Coluna que identifica o registro: ``codigo_uuid`` ou a
+                do código EOL.
+            valor: Identidade do registro apontado.
 
         Returns:
             Id do registro no legado.
@@ -208,13 +210,15 @@ class RepositorioLegadoReal:
         Raises:
             ReferenciaNaoEncontradaError: Se o registro não existir.
         """
-        comando = montar_busca_id(settings.SCHEMA_TABELAS_LEGADO, tabela)
+        comando = montar_busca_id(
+            settings.SCHEMA_TABELAS_LEGADO, tabela, coluna
+        )
         with connections["default"].cursor() as cursor:
-            cursor.execute(comando, [codigo_uuid])
+            cursor.execute(comando, [valor])
             linha = cursor.fetchone()
         if linha is None:
             raise ReferenciaNaoEncontradaError(
-                f"{tabela} sem o codigo_uuid {codigo_uuid} no legado."
+                f"{tabela} sem o {coluna} {valor} no legado."
             )
         return int(linha[0])
 

@@ -109,9 +109,19 @@ Chaves estrangeiras
    (``tipo_calendario_id``) vem com o ``codigo_uuid`` do registro apontado
    (``tipo_calendario_codigo_uuid``), e o Integrador grava o id que esse
    registro tem no legado. Se ele ainda não existe, a mensagem vai para o
-   retry. Modalidade, DRE e UE são gravadas com o valor do payload.
-   As chaves que o legado usa sem constraint ficam em
-   ``REFERENCIAS_SEM_CONSTRAINT`` (``persistence/estrutura_legado.py``).
+   retry. DRE e UE vêm com o código EOL: se a coluna do legado aponta para
+   ``dre`` ou ``ue``, o Integrador grava o id que tem esse código no
+   legado (``dre.dre_id``, ``ue.ue_id``); se não aponta, grava o código.
+   Modalidade é gravada com o valor do payload.
+
+Regras do legado
+   As exceções ao padrão de gravação ficam em
+   ``persistence/regras_legado.py``: colunas descartadas quando o legado
+   não as tem (``COLUNAS_OPCIONAIS``), chaves gravadas sem tradução
+   (``COLUNAS_REPASSADAS``), chaves traduzidas pelo código EOL
+   (``COLUNA_CODIGO_EOL``) e chaves que o legado usa sem constraint
+   (``REFERENCIAS_SEM_CONSTRAINT``). Outra tabela traduzida por código
+   de origem é uma entrada em ``COLUNA_CODIGO_EOL``.
 
 Modo de gravação
    ``MODO_GRAVACAO_LEGADO=simulado`` (padrão) só registra em log o que seria
@@ -133,7 +143,7 @@ Novas tabelas
    com ``renomear`` e, se preciso, ``ignorar``. Exemplo:
    ``tipo_calendario`` renomeia ``modalidade_id`` para ``modalidade``.
    Chave estrangeira sem constraint no legado entra em
-   ``REFERENCIAS_SEM_CONSTRAINT``.
+   ``REFERENCIAS_SEM_CONSTRAINT`` (``persistence/regras_legado.py``).
 
 Logs
 ----

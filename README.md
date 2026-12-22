@@ -79,7 +79,10 @@ tentativas vão para a DLQ. Detalhes em `docs/estrutura.rst`.
   legado, e exclusão lógica. Tabela sem a coluna `excluido` tem a linha
   apagada.
 - **Chaves estrangeiras:** gravadas com o id do legado, achado pelo
-  `<campo>_codigo_uuid` do payload. Modalidade, DRE e UE são repassadas.
+  `<campo>_codigo_uuid` do payload. DRE e UE vêm com o código EOL e,
+  quando a coluna do legado aponta para `dre` ou `ue`, são gravadas com o
+  id que tem esse código no legado. Modalidade é repassada. As exceções
+  ao padrão ficam em `apps/integrador/persistence/regras_legado.py`.
 - **Novas tabelas:** o payload vai para a tabela de mesmo nome no legado,
   coluna a coluna, sem o `id`. Só quando um nome difere a tabela
   entra em `MAPEADORES` (`apps/integrador/services/mapeadores/__init__.py`),

@@ -105,21 +105,19 @@ def test_referencias_saem_pelo_codigo_uuid() -> None:
 
 
 def test_modalidade_dre_e_ue_sao_repassadas() -> None:
-    """Vão com o valor do payload e sem a chave ``_codigo_uuid``."""
+    """Modalidade vai sem o ``_codigo_uuid``; DRE e UE, com o código EOL."""
     payload = {
         "modalidade_id": 1,
         "modalidade_codigo_uuid": str(uuid4()),
-        "dre_id": 2,
-        "dre_codigo_uuid": str(uuid4()),
+        "dre_id": "108100",
         "ue_id": None,
-        "ue_codigo_uuid": None,
     }
     registro = _registro(payload)
     mapeador = obter_mapeador("tipo_calendario")
 
     assert mapeador.mapear(registro) == {
         "modalidade": 1,
-        "dre_id": 2,
+        "dre_id": "108100",
         "ue_id": None,
         "codigo_uuid": registro.codigo_uuid,
     }

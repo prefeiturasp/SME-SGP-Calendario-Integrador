@@ -40,18 +40,24 @@ WHERE esquema.nspname = %s
 """
 
 
-def montar_busca_id(schema: str, tabela: str) -> sql.Composed:
-    """Monta a busca do id do legado pelo ``codigo_uuid``.
+def montar_busca_id(schema: str, tabela: str, coluna: str) -> sql.Composed:
+    """Monta a busca do id do legado pelo valor de uma coluna.
+
+    Com mais de uma linha para o mesmo valor, vale a de menor id.
 
     Args:
         schema: Schema das tabelas do legado.
         tabela: Tabela do legado.
+        coluna: Coluna que identifica o registro, como ``codigo_uuid``.
 
     Returns:
-        Comando com o ``codigo_uuid`` como parâmetro.
+        Comando com o valor da coluna como parâmetro.
     """
-    return sql.SQL("SELECT id FROM {} WHERE codigo_uuid = %s").format(
-        sql.Identifier(schema, tabela)
+    return sql.SQL(
+        "SELECT id FROM {tabela} WHERE {coluna} = %s ORDER BY id LIMIT 1"
+    ).format(
+        tabela=sql.Identifier(schema, tabela),
+        coluna=sql.Identifier(coluna),
     )
 
 

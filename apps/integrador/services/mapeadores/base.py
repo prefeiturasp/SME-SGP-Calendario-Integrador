@@ -12,7 +12,7 @@ COLUNAS_IGNORADAS = frozenset({"id"})
 COLUNAS_AUDITORIA = ("alterado_em", "alterado_por", "alterado_rf")
 
 SUFIXO_REFERENCIA = "_codigo_uuid"
-CAMPOS_REPASSADOS = frozenset({"modalidade", "dre", "ue"})
+CAMPOS_REPASSADOS = frozenset({"modalidade"})
 
 
 @dataclass(frozen=True)
