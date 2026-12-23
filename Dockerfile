@@ -29,6 +29,7 @@ COPY --from=builder /install /usr/local
 COPY --chown=app:app manage.py ./
 COPY --chown=app:app config ./config
 COPY --chown=app:app apps ./apps
+COPY --chown=app:app scripts/executar_migrations.sh ./scripts/executar_migrations.sh
 
 USER app
 

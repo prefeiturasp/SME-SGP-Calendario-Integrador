@@ -39,7 +39,7 @@ Estrutura do projeto
    requirements/
      base.txt               Dependências de produção
      local.txt              Ferramentas de desenvolvimento
-   scripts/                 Pre-commit, testes no Docker e bancos de dev
+   scripts/                 Pre-commit, testes no Docker, bancos de dev e migrations
    testes/                  Testes E2E
 
 Componentes da sincronização
