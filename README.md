@@ -39,7 +39,7 @@ apps/
 config/          Settings, Celery, roteador de bancos e rotas
 docs/            Documentação Sphinx
 requirements/    base.txt (produção) e local.txt (desenvolvimento)
-scripts/         Pre-commit, testes no Docker e bancos de dev
+scripts/         Pre-commit, testes no Docker, bancos de dev e migrations
 testes/          Testes E2E
 ```
 
